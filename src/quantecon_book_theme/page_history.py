@@ -9,7 +9,8 @@ behind in the old one. This module joins the two:
   boundary commit (``history_since``), following a mapped path for a page the
   build copies into place (``history_path_map``). With a snapshot, the
   boundary applies only to a page the snapshot has an entry for: any other
-  page keeps the build repository's full history, as with the options off,
+  page keeps the build repository's full history, as without
+  ``history_since``,
   and ``uncovered_pages`` names such pages for the build to report;
 - then the earlier repository's commits for the page, read from a snapshot
   file made once from that repository at a fixed commit (``history_snapshot``),
@@ -249,15 +250,15 @@ def _built_path(top, source_dir, source_file):
 
 def _snapshot_key(paths, top, repo_path, built_path, since, mapped):
     """The snapshot key for a page, or None if the snapshot has no entry for
-    it. The snapshot is keyed by the page's path in the earlier repository.
-    That is the path the page is built from (a site's own pages are copied
-    into place under the same name), or, for a page renamed after the
-    boundary, its name before the rename."""
+    it (an empty entry counts as none). The snapshot is keyed by the page's
+    path in the earlier repository. That is the path the page is built from
+    (a site's own pages are copied into place under the same name), or, for a
+    page renamed after the boundary, its name before the rename."""
     earliest_path = None
     if since and not mapped:
         earliest_path = _path_at_start(top, repo_path, since)
     return next(
-        (k for k in (earliest_path, built_path) if k and k in paths),
+        (k for k in (earliest_path, built_path) if k and paths.get(k)),
         None,
     )
 
@@ -342,6 +343,7 @@ def check_settings(source_dir, *, since=None, snapshot=None, max_entries=10):
                 f"history_since {since!r} is not a commit in the repository being "
                 "built (a shallow clone, or a commit from another repository?); "
                 "the build repository's history is left out"
+                + (" of the pages the snapshot covers" if snapshot else "")
             )
     if since or snapshot:
         shallow = _git(["rev-parse", "--is-shallow-repository"], source_dir)

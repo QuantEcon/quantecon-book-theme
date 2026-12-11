@@ -531,6 +531,30 @@ def test_a_page_the_snapshot_does_not_cover_keeps_its_full_history(
     assert [e["origin"] for e in covered["entries"]] == ["legacy"] * 3
 
 
+def test_an_empty_snapshot_entry_counts_as_none(borrowed, tmp_path):
+    mono, boundary = borrowed
+    snap = tmp_path / "empty-entry.json"
+    snap.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "repository_url": "https://github.com/O/series",
+                "pin": "0" * 40,
+                "max_entries": 50,
+                "paths": {"lectures/borrowed.md": []},
+            }
+        )
+    )
+    result = page_history(
+        "borrowed.md", mono / "lectures", since=boundary, snapshot=snap
+    )
+    assert [e["message"] for e in result["entries"]] == ["borrowed copy"]
+    pages = uncovered_pages(
+        mono / "lectures", ["borrowed.md"], since=boundary, snapshot=snap
+    )
+    assert pages == ["borrowed.md"]
+
+
 def test_a_boundary_without_a_snapshot_applies_to_every_page(borrowed):
     mono, boundary = borrowed
     result = page_history("borrowed.md", mono / "lectures", since=boundary)

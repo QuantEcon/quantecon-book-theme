@@ -114,9 +114,10 @@ earlier repository; a page renamed in the build repository after
 
 A page the snapshot has no entry for, one the earlier repository never had
 (a page a site borrows from another series, say), keeps the build
-repository's full history, as with the options off: `history_since` applies
-only to the pages the snapshot covers, so no page shows less than it would
-without the options. The build names those pages once, in a line starting
+repository's full history, as without `history_since` (for a page in
+`history_path_map`, the mapped path's), so no page shows less than it would
+without the options: `history_since` applies only to the pages the snapshot
+has a non-empty entry for. The build names those pages once, in a line starting
 `page history:`. It is information, not a warning, so a strict (`-W`) build
 still passes; a snapshot made with the wrong `--paths` shows up there as a
 long list.
