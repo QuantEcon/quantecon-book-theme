@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.1] - 2026-12-11
+
 ### Changed
 - **The changelog's two history links are named after their repositories** — on a page with history from a snapshot, the header read "Changelog (full history; earlier history)", though the first link opens only the build repository's log, which starts at the copies made before the move. It now reads, for example, "Changelog (QuantEcon/lectures; earlier in lecture-dp)": the build repository's owner and name from `repository_url`, and the earlier repository's name from the snapshot's `repository_url`. The links' targets are unchanged. A page without snapshot history, and every site with one repository, keeps "full history"; so does a URL with no owner and name to read.
 
@@ -393,7 +395,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial stable release with core theme features
 
-[Unreleased]: https://github.com/QuantEcon/quantecon-book-theme/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/QuantEcon/quantecon-book-theme/compare/v0.23.1...HEAD
+[0.23.1]: https://github.com/QuantEcon/quantecon-book-theme/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/QuantEcon/quantecon-book-theme/compare/v0.22.2...v0.23.0
 [0.22.2]: https://github.com/QuantEcon/quantecon-book-theme/compare/v0.22.1...v0.22.2
 [0.22.1]: https://github.com/QuantEcon/quantecon-book-theme/compare/v0.22.0...v0.22.1
