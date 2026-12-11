@@ -16,6 +16,7 @@ from sphinx.util.fileutil import copy_asset
 from sphinx.util.osutil import ensuredir
 
 from .launch import add_hub_urls
+from .page_history import check_settings, page_history
 
 __version__ = "0.22.2"
 """quantecon-book-theme version"""
@@ -669,19 +670,43 @@ def add_to_context(app, pagename, templatename, context, doctree):
         source_file = app.env.doc2path(pagename, base=False)
         source_dir = app.srcdir
 
-        # Get last modified date
-        last_modified = get_git_last_modified(source_file, source_dir)
+        max_changelog_entries = _changelog_max_entries(config_theme)
+        history_since, history_path_map = _history_options(config_theme)
+        history_snapshot = _history_snapshot_path(app, config_theme)
+        context["history_legacy"] = None
+        mapped_source = None
+
+        if history_since or history_path_map or history_snapshot:
+            # A page's history from two repositories (page_history.py).
+            history = page_history(
+                source_file,
+                source_dir,
+                repository_url=(config_theme.get("repository_url") or "").rstrip("/"),
+                since=history_since,
+                path_map=history_path_map,
+                snapshot=history_snapshot,
+                max_entries=max_changelog_entries,
+            )
+            last_modified = history["last_modified"]
+            changelog = history["entries"]
+            for entry in changelog:
+                entry["relative_time"] = get_relative_time(entry["date"])
+            context["history_legacy"] = history["legacy"]
+            mapped_source = history_path_map.get(str(source_file).replace("\\", "/"))
+        else:
+            last_modified = get_git_last_modified(source_file, source_dir)
+            changelog = get_git_changelog(
+                source_file, source_dir, max_changelog_entries
+            )
+
         if last_modified:
             # Get date format from theme options, default to "%b %d, %Y"
-            date_format = config_theme.get("last_modified_date_format", "%b %d, %Y")
+            date_format = config_theme.get("last_modified_date_format") or "%b %d, %Y"
             context["last_modified_date"] = last_modified.strftime(date_format)
             context["last_modified_iso"] = last_modified.isoformat()
         else:
             context["last_modified_date"] = None
 
-        # Get changelog entries
-        max_changelog_entries = config_theme.get("changelog_max_entries", 10)
-        changelog = get_git_changelog(source_file, source_dir, max_changelog_entries)
         context["changelog_entries"] = changelog
         context["has_git_info"] = last_modified is not None and len(changelog) > 0
 
@@ -691,7 +716,10 @@ def add_to_context(app, pagename, templatename, context, doctree):
             context["theme_repository_url"] = repo_url.rstrip("/")
             # Construct full path including path_to_docs
             path_to_docs = config_theme.get("path_to_docs", "")
-            if path_to_docs:
+            if mapped_source:
+                # history_path_map gives the path from the repository's top.
+                full_source_path = mapped_source
+            elif path_to_docs:
                 full_source_path = f"{path_to_docs}/{source_file}".replace("//", "/")
             else:
                 full_source_path = source_file
@@ -703,6 +731,7 @@ def add_to_context(app, pagename, templatename, context, doctree):
         context["last_modified_date"] = None
         context["changelog_entries"] = []
         context["has_git_info"] = False
+        context["history_legacy"] = None
         context["theme_repository_url"] = None
         context["theme_source_file"] = None
 
@@ -741,6 +770,66 @@ def add_to_context(app, pagename, templatename, context, doctree):
     for key in blns:
         if key in context:
             context[key] = _string_or_bool(context[key])
+
+
+def _changelog_max_entries(config_theme):
+    """changelog_max_entries as an int: 10 when unset (theme.conf's default
+    arrives as the string "10"), and 0, which hides the changelog, kept."""
+    value = config_theme.get("changelog_max_entries")
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return 10
+    return int(value)
+
+
+def _history_options(config_theme):
+    """``history_since`` and ``history_path_map``, normalised.
+
+    theme.conf gives every default as a string, so an unset option arrives as
+    "" (or, for a mapping, possibly "{}"); a site's own values arrive as set
+    in conf.py or _config.yml. A mapping given as a string is read as JSON.
+    """
+    since = config_theme.get("history_since") or None
+    if isinstance(since, str):
+        since = since.strip() or None
+    path_map = config_theme.get("history_path_map") or {}
+    if isinstance(path_map, str):
+        text = path_map.strip()
+        path_map = json.loads(text) if text else {}
+    if not isinstance(path_map, dict):
+        raise ValueError(
+            f"history_path_map must be a mapping of paths, not {path_map!r}"
+        )
+    return since, path_map
+
+
+def _history_snapshot_path(app, config_theme):
+    """The history_snapshot option as a path: relative to the configuration
+    directory (a Jupyter Book's folder, which has no conf.py) unless
+    absolute."""
+    value = config_theme.get("history_snapshot") or ""
+    if isinstance(value, str):
+        value = value.strip()
+    if not value:
+        return None
+    path = Path(value)
+    return path if path.is_absolute() else Path(app.confdir) / path
+
+
+def check_history_settings(app):
+    """Warn once per build about history settings that would quietly leave
+    history out (page_history.check_settings)."""
+    config_theme = app.config.html_theme_options or {}
+    since, _ = _history_options(config_theme)
+    snapshot = _history_snapshot_path(app, config_theme)
+    if not (since or snapshot):
+        return
+    for problem in check_settings(
+        app.srcdir,
+        since=since,
+        snapshot=snapshot,
+        max_entries=_changelog_max_entries(config_theme),
+    ):
+        SPHINX_LOGGER.warning(problem, type="quantecon_book_theme", subtype="history")
 
 
 @lru_cache(maxsize=None)
@@ -962,6 +1051,7 @@ def setup(app):
     app.connect("builder-inited", add_plugins_list)
     app.connect("builder-inited", validate_announcement)
     app.connect("builder-inited", validate_color_scheme)
+    app.connect("builder-inited", check_history_settings)
     app.connect("builder-inited", setup_pygments_css)
     app.connect("html-page-context", hash_html_assets)
     app.connect("html-page-context", add_pygments_style_class)
