@@ -7,7 +7,10 @@ behind in the old one. This module joins the two:
 
 - the build repository's commits for the page, optionally only those after a
   boundary commit (``history_since``), following a mapped path for a page the
-  build copies into place (``history_path_map``);
+  build copies into place (``history_path_map``). With a snapshot, the
+  boundary applies only to a page the snapshot has an entry for: any other
+  page keeps the build repository's full history, as with the options off,
+  and ``uncovered_pages`` names such pages for the build to report;
 - then the earlier repository's commits for the page, read from a snapshot
   file made once from that repository at a fixed commit (``history_snapshot``),
   each linked to that repository.
@@ -169,7 +172,9 @@ def page_history(
     ``path_map`` maps a page's source path (relative to ``source_dir``, with
     its suffix) to the path git should follow, relative to the repository's
     top level. ``snapshot`` is the path of an earlier repository's snapshot
-    file.
+    file. With both ``since`` and ``snapshot``, the boundary applies only to a
+    page the snapshot has an entry for; any other page keeps the build
+    repository's full history.
 
     Returns ``{"entries": [...], "last_modified": datetime | None,
     "legacy": {"repository_url", "pin", "path"} | None}``. Each entry has
@@ -181,52 +186,42 @@ def page_history(
     source_dir = Path(source_dir)
     mapped = (path_map or {}).get(source_file)
 
-    build = []
-    built_path = None  # the page's path from the repository's top level
-    earliest_path = None  # its path at the boundary, if it was renamed since
-    toplevel = _git(["rev-parse", "--show-toplevel"], source_dir)
-    if toplevel is not None:
-        top = Path(toplevel.strip())
-        try:
-            built_path = (
-                (source_dir / source_file)
-                .resolve()
-                .relative_to(top.resolve())
-                .as_posix()
-            )
-        except ValueError:
-            built_path = None
-        repo_path = mapped or built_path
-        if repo_path is not None:
-            build = git_history(top, repo_path, since=since, max_entries=max_entries)
-            if since and build and not mapped:
-                earliest_path = _path_at_start(top, repo_path, since)
-
-    old = []
-    legacy_info = None
+    data = None
     if snapshot:
         try:
             data = load_snapshot(snapshot)
         except (OSError, ValueError):
-            # check_settings reports it once for the build; the page shows
-            # the build repository's history alone.
+            # check_settings reports it once for the build. No page has an
+            # entry, so each shows the build repository's full history alone.
             data = {}
-        paths = data.get("paths", {})
-        # The snapshot is keyed by the page's path in the earlier repository.
-        # That is the path the page is built from (a site's own pages are
-        # copied into place under the same name), or, for a page renamed
-        # after the boundary, its name before the rename.
-        key = next(
-            (k for k in (earliest_path, built_path) if k and k in paths),
-            None,
-        )
-        old = paths.get(key, []) if key else []
-        if old:
-            legacy_info = {
-                "repository_url": data.get("repository_url"),
-                "pin": data.get("pin"),
-                "path": key,
-            }
+    paths = (data or {}).get("paths", {})
+
+    build = []
+    key = None
+    toplevel = _git(["rev-parse", "--show-toplevel"], source_dir)
+    if toplevel is not None:
+        top = Path(toplevel.strip())
+        built_path = _built_path(top, source_dir, source_file)
+        repo_path = mapped or built_path
+        if repo_path is not None:
+            build = git_history(top, repo_path, since=since, max_entries=max_entries)
+            if data is not None:
+                key = _snapshot_key(paths, top, repo_path, built_path, since, mapped)
+                if since and key is None:
+                    # The boundary applies only to a page the snapshot covers.
+                    # Any other page (one the earlier repository never had)
+                    # keeps the build repository's full history, as with the
+                    # options off, so it shows no less than without them.
+                    build = git_history(top, repo_path, max_entries=max_entries)
+
+    old = paths.get(key, []) if key else []
+    legacy_info = None
+    if old:
+        legacy_info = {
+            "repository_url": data.get("repository_url"),
+            "pin": data.get("pin"),
+            "path": key,
+        }
 
     entries = [_with_display(e, repository_url, "build") for e in build]
     if legacy_info:
@@ -236,6 +231,63 @@ def page_history(
     entries = entries[: max(int(max_entries), 0)]
     last_modified = entries[0]["date"] if entries else None
     return {"entries": entries, "last_modified": last_modified, "legacy": legacy_info}
+
+
+def _built_path(top, source_dir, source_file):
+    """The page's path from the repository's top level, or None if the source
+    is outside it."""
+    try:
+        return (
+            (Path(source_dir) / source_file)
+            .resolve()
+            .relative_to(top.resolve())
+            .as_posix()
+        )
+    except ValueError:
+        return None
+
+
+def _snapshot_key(paths, top, repo_path, built_path, since, mapped):
+    """The snapshot key for a page, or None if the snapshot has no entry for
+    it. The snapshot is keyed by the page's path in the earlier repository.
+    That is the path the page is built from (a site's own pages are copied
+    into place under the same name), or, for a page renamed after the
+    boundary, its name before the rename."""
+    earliest_path = None
+    if since and not mapped:
+        earliest_path = _path_at_start(top, repo_path, since)
+    return next(
+        (k for k in (earliest_path, built_path) if k and k in paths),
+        None,
+    )
+
+
+def uncovered_pages(source_dir, source_files, *, since, snapshot, path_map=None):
+    """The pages of ``source_files`` (paths relative to ``source_dir``) that
+    the snapshot has no entry for. With ``history_since`` set, each keeps the
+    build repository's full history. [] if the snapshot cannot be read
+    (check_settings reports that) or the source is not in a git repository.
+    """
+    try:
+        paths = load_snapshot(snapshot).get("paths", {})
+    except (OSError, ValueError):
+        return []
+    source_dir = Path(source_dir)
+    toplevel = _git(["rev-parse", "--show-toplevel"], source_dir)
+    if toplevel is None:
+        return []
+    top = Path(toplevel.strip())
+    uncovered = []
+    for source_file in source_files:
+        source_file = str(source_file).replace("\\", "/")
+        mapped = (path_map or {}).get(source_file)
+        built_path = _built_path(top, source_dir, source_file)
+        repo_path = mapped or built_path
+        if repo_path is None:
+            continue
+        if _snapshot_key(paths, top, repo_path, built_path, since, mapped) is None:
+            uncovered.append(source_file)
+    return uncovered
 
 
 def _path_at_start(top, repo_path, since):

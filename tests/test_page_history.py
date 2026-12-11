@@ -18,6 +18,7 @@ from quantecon_book_theme.page_history import (
     main,
     make_snapshot,
     page_history,
+    uncovered_pages,
 )
 
 ENV = {
@@ -352,8 +353,10 @@ def test_a_strict_build_shows_both_histories(series, tmp_path):
     """The whole path, in a real `sphinx-build -W`: a site built from a
     monorepo shows a page's commits after the boundary, then the series'
     from the snapshot, each linked to its repository; a copied site page
-    follows its mapped path. Commits before the boundary are hidden for
-    every page, site pages included."""
+    follows its mapped path. Commits before the boundary are hidden for a
+    page the snapshot covers; a page it doesn't cover (page2, a site page the
+    series never had) keeps its full history, and the build names it once,
+    without failing -W."""
     import shutil
     from pathlib import Path
 
@@ -402,13 +405,20 @@ def test_a_strict_build_shows_both_histories(series, tmp_path):
     conf.write_text(
         conf.read_text() + "\nhtml_theme_options.update(" + repr(options) + ")\n"
     )
-    subprocess.run(
+    build = subprocess.run(
         ["sphinx-build", ".", "_build/html", "-a", "-W"],
         cwd=book,
         check=True,
         capture_output=True,
+        text=True,
         env=ENV,
     )
+    [line] = [
+        line for line in build.stdout.splitlines() if line.startswith("page history:")
+    ]
+    named = line.split(": ", 1)[1].split(": ", 1)[1].split(", ")
+    assert "page2.md" in named
+    assert "page1.md" not in named
 
     html = BeautifulSoup((book / "_build/html/page1.html").read_text(), "html.parser")
     entries = html.select("#changelog-content .changelog-entry")
@@ -429,7 +439,9 @@ def test_a_strict_build_shows_both_histories(series, tmp_path):
 
     page2 = BeautifulSoup((book / "_build/html/page2.html").read_text(), "html.parser")
     messages = [e.get_text(strip=True) for e in page2.select(".changelog-message")]
-    assert messages == ["site edit"]
+    # Its full history, as with the options off: `git log --follow` also
+    # follows the copy back to the promotion commit.
+    assert messages == ["site edit", "site page", "promote: refresh"]
     full = page2.find("a", string="full history")
     assert full["href"] == "https://github.com/O/mono/commits/main/sites/prog/page2.md"
 
@@ -454,7 +466,9 @@ def test_a_rename_just_after_the_boundary_finds_the_old_history(
     ]
 
 
-def test_an_unreadable_snapshot_leaves_the_build_history(monorepo, tmp_path):
+def test_an_unreadable_snapshot_leaves_the_full_build_history(monorepo, tmp_path):
+    """No page has an entry in a snapshot that cannot be read, so the
+    boundary applies to none (check_settings warns about the snapshot)."""
     mono, boundary = monorepo
     result = page_history(
         "intro.md",
@@ -462,8 +476,83 @@ def test_an_unreadable_snapshot_leaves_the_build_history(monorepo, tmp_path):
         since=boundary,
         snapshot=tmp_path / "missing.json",
     )
-    assert [e["message"] for e in result["entries"]] == ["monorepo edit"]
+    assert [e["message"] for e in result["entries"]] == [
+        "monorepo edit",
+        "promote: refresh",
+    ]
     assert result["legacy"] is None
+    assert (
+        uncovered_pages(
+            mono / "lectures",
+            ["intro.md"],
+            since=boundary,
+            snapshot=tmp_path / "missing.json",
+        )
+        == []
+    )
+
+
+@pytest.fixture
+def borrowed(monorepo):
+    """The monorepo with a page the series never had (one a site borrows from
+    another series): copied in before a later boundary, edited after it."""
+    mono, _ = monorepo
+    commit(mono, "lectures/borrowed.md", "# B\n", "borrowed copy", 1_675_000_000)
+    boundary = commit(
+        mono, "sync/manifest.yml", "cutover: y\n", "second switch", 1_680_000_000
+    )
+    return mono, boundary
+
+
+def test_a_page_the_snapshot_does_not_cover_keeps_its_full_history(
+    series, borrowed, tmp_path
+):
+    mono, boundary = borrowed
+    snap = snapshot_file(series, tmp_path)
+    result = page_history(
+        "borrowed.md", mono / "lectures", since=boundary, snapshot=snap
+    )
+    assert [e["message"] for e in result["entries"]] == ["borrowed copy"]
+    assert result["last_modified"].timestamp() == 1_675_000_000
+    assert result["legacy"] is None
+    commit(
+        mono, "lectures/borrowed.md", "# B\n\nmore\n", "borrowed edit", 1_690_000_000
+    )
+    result = page_history(
+        "borrowed.md", mono / "lectures", since=boundary, snapshot=snap
+    )
+    assert [e["message"] for e in result["entries"]] == [
+        "borrowed edit",
+        "borrowed copy",
+    ]
+    # A page the snapshot covers still starts at the boundary: intro.md has
+    # no commit after it, so it shows the series' history alone.
+    covered = page_history("intro.md", mono / "lectures", since=boundary, snapshot=snap)
+    assert [e["origin"] for e in covered["entries"]] == ["legacy"] * 3
+
+
+def test_a_boundary_without_a_snapshot_applies_to_every_page(borrowed):
+    mono, boundary = borrowed
+    result = page_history("borrowed.md", mono / "lectures", since=boundary)
+    assert result == {"entries": [], "last_modified": None, "legacy": None}
+
+
+def test_the_pages_the_snapshot_does_not_cover_are_named(series, borrowed, tmp_path):
+    mono, boundary = borrowed
+    snap = snapshot_file(series, tmp_path)
+    # welcome.md was intro.md at the boundary, so the snapshot covers it.
+    git(mono, "mv", "lectures/intro.md", "lectures/welcome.md")
+    git(mono, "commit", "-q", "-m", "rename", when=1_690_000_000)
+    (mono / "sites" / "prog").mkdir(parents=True, exist_ok=True)
+    (mono / "lectures" / "home.md").write_text("# Home\n")
+    pages = uncovered_pages(
+        mono / "lectures",
+        ["welcome.md", "borrowed.md", "home.md"],
+        since=boundary,
+        snapshot=snap,
+        path_map={"home.md": "sites/prog/home.md"},
+    )
+    assert pages == ["borrowed.md", "home.md"]
 
 
 def test_the_generator_stops_when_git_cannot_read_a_history(series, monkeypatch):

@@ -73,7 +73,7 @@ changed" is the date of the first entry. Three options, all off by default:
 
 | Option | Value | Effect |
 |---|---|---|
-| `history_since` | A commit in the build repository (a full SHA) | Lists only the page's commits after it, leaving out the copies made there before the move. |
+| `history_since` | A commit in the build repository (a full SHA) | Lists only the page's commits after it, leaving out the copies made there before the move. With a snapshot, it applies only to the pages the snapshot has an entry for (see below). |
 | `history_snapshot` | The path of a snapshot of the earlier repository's history (relative to the configuration directory, which for a Jupyter Book is the book's folder, unless absolute) | Adds the earlier repository's commits for the page, each linked to that repository, and an "earlier history" link to them. |
 | `history_path_map` | A mapping from a page's source path (relative to the source directory, with its suffix) to a path from the build repository's top level | Follows the mapped path for a page the build copies into place, which has no history at its built path. The full-history link follows it too. |
 
@@ -112,11 +112,21 @@ path from the build repository's top level, which is the same path in the
 earlier repository; a page renamed in the build repository after
 `history_since` is matched by its name before the rename.
 
+A page the snapshot has no entry for, one the earlier repository never had
+(a page a site borrows from another series, say), keeps the build
+repository's full history, as with the options off: `history_since` applies
+only to the pages the snapshot covers, so no page shows less than it would
+without the options. The build names those pages once, in a line starting
+`page history:`. It is information, not a warning, so a strict (`-W`) build
+still passes; a snapshot made with the wrong `--paths` shows up there as a
+long list.
+
 The build repository still needs its history from `history_since` on, so a
 shallow clone will not do. The earlier repository is needed only to make the
 snapshot. The build warns, once, if `history_since` is not a commit in the
 repository being built, if that repository is a shallow clone, if the snapshot
-cannot be read (pages then show the build repository's history alone), or if
+cannot be read (no page then has an entry, so each shows the build
+repository's full history alone), or if
 `changelog_max_entries` is more than the snapshot keeps; with `-W` the warning
 fails the build. The warnings have the type `quantecon_book_theme.history`, so
 `suppress_warnings` can silence them.

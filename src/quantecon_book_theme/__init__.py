@@ -16,7 +16,7 @@ from sphinx.util.fileutil import copy_asset
 from sphinx.util.osutil import ensuredir
 
 from .launch import add_hub_urls
-from .page_history import check_settings, page_history
+from .page_history import check_settings, page_history, uncovered_pages
 
 __version__ = "0.23.0"
 """quantecon-book-theme version"""
@@ -832,6 +832,36 @@ def check_history_settings(app):
         SPHINX_LOGGER.warning(problem, type="quantecon_book_theme", subtype="history")
 
 
+def report_uncovered_history(app, env):
+    """With ``history_since`` and ``history_snapshot`` both set, name once per
+    build the pages the snapshot has no entry for: they keep the build
+    repository's full history (page_history). It is information, not a
+    warning, so a strict (``-W``) build passes: a site can have such a page
+    by design, and the line still shows a snapshot made with the wrong
+    ``--paths``."""
+    config_theme = app.config.html_theme_options or {}
+    since, path_map = _history_options(config_theme)
+    snapshot = _history_snapshot_path(app, config_theme)
+    if not (since and snapshot):
+        return
+    source_files = [
+        str(env.doc2path(doc, base=False)) for doc in sorted(env.found_docs)
+    ]
+    pages = uncovered_pages(
+        app.srcdir, source_files, since=since, snapshot=snapshot, path_map=path_map
+    )
+    if not pages:
+        return
+    shown = ", ".join(pages[:20])
+    if len(pages) > 20:
+        shown += f", and {len(pages) - 20} more"
+    SPHINX_LOGGER.info(
+        f"page history: {len(pages)} page(s) have no entry in history_snapshot, "
+        f"so history_since does not apply to them and they show their full "
+        f"history from the build repository: {shown}"
+    )
+
+
 @lru_cache(maxsize=None)
 def _gen_hash(path: str) -> str:
     return hashlib.sha1(path.read_bytes()).hexdigest()
@@ -1052,6 +1082,7 @@ def setup(app):
     app.connect("builder-inited", validate_announcement)
     app.connect("builder-inited", validate_color_scheme)
     app.connect("builder-inited", check_history_settings)
+    app.connect("env-updated", report_uncovered_history)
     app.connect("builder-inited", setup_pygments_css)
     app.connect("html-page-context", hash_html_assets)
     app.connect("html-page-context", add_pygments_style_class)
