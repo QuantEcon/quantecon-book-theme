@@ -18,7 +18,7 @@ from sphinx.util.osutil import ensuredir
 from .launch import add_hub_urls
 from .page_history import check_settings, page_history
 
-__version__ = "0.22.2"
+__version__ = "0.23.0"
 """quantecon-book-theme version"""
 
 SPHINX_LOGGER = logging.getLogger(__name__)

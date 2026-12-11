@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-11
+
 ### Added
 - **A page's history from two repositories, for a migration period** (#488) — when a site's pages have moved from another repository, the "Last changed" date and the changelog can now show both: the build repository's commits for the page, then the earlier repository's, each linked to its own repository. Three new options, all off by default, so a site that sets none is unchanged: `history_since`, a commit in the build repository (the page's history there lists only later commits, leaving out copies made before the move); `history_snapshot`, a snapshot of the earlier repository's history up to a fixed commit, which adds its commits and an "earlier history" link; and `history_path_map`, for pages the build copies into place, which have no history at their built path. The snapshot is a JSON file made once with `python -m quantecon_book_theme.history_snapshot snapshot`, reading each page's history with `--follow` up to the given commit; it holds commit hashes, author names, times and subjects, and no email addresses. The build warns once if `history_since` does not resolve, the clone is shallow, the snapshot cannot be read, or `changelog_max_entries` is more than the snapshot keeps. See [Git-Based Metadata](https://quantecon.github.io/quantecon-book-theme/user/git-metadata.html).
 - **`changelog_max_entries` and `last_modified_date_format` are declared theme options**, so setting either no longer warns "unsupported theme option" and fails a strict (`-W`) build.
@@ -385,7 +387,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial stable release with core theme features
 
-[Unreleased]: https://github.com/QuantEcon/quantecon-book-theme/compare/v0.22.2...HEAD
+[Unreleased]: https://github.com/QuantEcon/quantecon-book-theme/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/QuantEcon/quantecon-book-theme/compare/v0.22.2...v0.23.0
 [0.22.2]: https://github.com/QuantEcon/quantecon-book-theme/compare/v0.22.1...v0.22.2
 [0.22.1]: https://github.com/QuantEcon/quantecon-book-theme/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/QuantEcon/quantecon-book-theme/compare/v0.21.0...v0.22.0
