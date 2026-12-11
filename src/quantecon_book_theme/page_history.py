@@ -9,7 +9,7 @@ behind in the old one. This module joins the two:
   boundary commit (``history_since``), following a mapped path for a page the
   build copies into place (``history_path_map``);
 - then the earlier repository's commits for the page, read from a snapshot
-  file made once from that repository at a fixed commit (``history_legacy``),
+  file made once from that repository at a fixed commit (``history_snapshot``),
   each linked to that repository.
 
 With none of the three options set, the result is the build repository's
@@ -21,6 +21,7 @@ The snapshot is JSON::
       "version": 1,
       "repository_url": "https://github.com/OWNER/REPO",
       "pin": "<full commit SHA the history was read up to>",
+      "max_entries": 50,
       "paths": {
         "lectures/intro.md": [
           {"hash": "<full SHA>", "author": "<author name>",
@@ -128,7 +129,11 @@ def load_snapshot(path):
 
 def _with_display(entry, repository_url, origin):
     when = datetime.fromtimestamp(entry["timestamp"], tz=timezone.utc)
-    url = f"{repository_url.rstrip('/')}/commit/{entry['hash']}" if repository_url else None
+    url = (
+        f"{repository_url.rstrip('/')}/commit/{entry['hash']}"
+        if repository_url
+        else None
+    )
     return {
         "hash": entry["hash"][:7],
         "full_hash": entry["hash"],
@@ -147,58 +152,66 @@ def page_history(
     repository_url=None,
     since=None,
     path_map=None,
-    legacy=None,
-    legacy_base=None,
+    snapshot=None,
     max_entries=10,
 ):
     """A page's history, newest first, for the page header.
 
     ``source_file`` is the page's source path relative to ``source_dir``. The
-    build repository is the git repository ``source_dir`` is in. ``path_map``
-    maps a page's source path (relative to ``source_dir``) to the path git
-    should follow, relative to the repository's top level. ``legacy`` is
-    ``{"repository_url": ..., "snapshot": <path>}``; a relative snapshot path
-    is taken from ``legacy_base`` (the directory of conf.py).
+    build repository is the git repository ``source_dir`` is in.
+    ``path_map`` maps a page's source path (relative to ``source_dir``, with
+    its suffix) to the path git should follow, relative to the repository's
+    top level. ``snapshot`` is the path of an earlier repository's snapshot
+    file.
 
     Returns ``{"entries": [...], "last_modified": datetime | None,
     "legacy": {"repository_url", "pin", "path"} | None}``. Each entry has
     ``hash`` (short), ``full_hash``, ``author``, ``date``, ``message``,
-    ``url`` and ``origin`` (``"build"`` or ``"legacy"``).
+    ``url`` and ``origin`` (``"build"`` or ``"legacy"``). "Last changed" is
+    the first entry's date, so the header and the list agree.
     """
     source_file = str(source_file).replace("\\", "/")
     source_dir = Path(source_dir)
     mapped = (path_map or {}).get(source_file)
 
     build = []
+    built_path = None  # the page's path from the repository's top level
+    earliest_path = None  # its path at the boundary, if it was renamed since
     toplevel = _git(["rev-parse", "--show-toplevel"], source_dir)
     if toplevel is not None:
         top = Path(toplevel.strip())
-        if mapped:
-            repo_path = mapped
-        else:
-            try:
-                repo_path = (source_dir / source_file).resolve().relative_to(top.resolve())
-            except ValueError:
-                repo_path = None
+        try:
+            built_path = (
+                (source_dir / source_file)
+                .resolve()
+                .relative_to(top.resolve())
+                .as_posix()
+            )
+        except ValueError:
+            built_path = None
+        repo_path = mapped or built_path
         if repo_path is not None:
             build = git_history(top, repo_path, since=since, max_entries=max_entries)
+            if since and build and not mapped:
+                earliest_path = _path_at_start(top, repo_path, since)
 
     old = []
     legacy_info = None
-    if legacy and legacy.get("snapshot"):
-        snapshot_path = Path(legacy["snapshot"])
-        if not snapshot_path.is_absolute() and legacy_base is not None:
-            snapshot_path = Path(legacy_base) / snapshot_path
-        data = load_snapshot(snapshot_path)
-        legacy_url = legacy.get("repository_url") or data.get("repository_url")
-        # The snapshot is keyed by the page's path in the earlier repository,
-        # which is the path the page is built from: the build copies a
-        # site's own pages into place under the same name.
-        key = _legacy_key(source_file, source_dir, toplevel, data)
-        old = data["paths"].get(key, []) if key else []
+    if snapshot:
+        data = load_snapshot(snapshot)
+        paths = data.get("paths", {})
+        # The snapshot is keyed by the page's path in the earlier repository.
+        # That is the path the page is built from (a site's own pages are
+        # copied into place under the same name), or, for a page renamed
+        # after the boundary, its name before the rename.
+        key = next(
+            (k for k in (earliest_path, built_path, source_file) if k and k in paths),
+            None,
+        )
+        old = paths.get(key, []) if key else []
         if old:
             legacy_info = {
-                "repository_url": legacy_url,
+                "repository_url": data.get("repository_url"),
                 "pin": data.get("pin"),
                 "path": key,
             }
@@ -209,30 +222,84 @@ def page_history(
             _with_display(e, legacy_info["repository_url"], "legacy") for e in old
         ]
     entries = entries[: max(int(max_entries), 0)]
-    newest = [e["timestamp"] for e in build[:1]] + [e["timestamp"] for e in old[:1]]
-    last_modified = (
-        datetime.fromtimestamp(max(newest), tz=timezone.utc) if newest else None
-    )
+    last_modified = entries[0]["date"] if entries else None
     return {"entries": entries, "last_modified": last_modified, "legacy": legacy_info}
 
 
-def _legacy_key(source_file, source_dir, toplevel, data):
-    """The snapshot key for a page: its path relative to the build repository's
-    top level, which is the same path in the earlier repository."""
-    paths = data.get("paths", {})
-    if toplevel is not None:
-        top = Path(toplevel.strip()).resolve()
+def _path_at_start(top, repo_path, since):
+    """The page's path at the start of ``since..HEAD``: the old name if its
+    oldest commit in the range renamed it, else the name it has there."""
+    out = _git(
+        [
+            "log",
+            "--follow",
+            "--name-status",
+            "--format=%x1e",
+            f"{since}..HEAD",
+            "--",
+            str(repo_path),
+        ],
+        top,
+    )
+    if not out:
+        return None
+    records = [r for r in out.split("\x1e") if r.strip()]
+    lines = [line for line in records[-1].splitlines() if line.strip()]
+    if not lines:
+        return None
+    fields = lines[-1].split("\t")
+    if fields[0].startswith("R") and len(fields) == 3:
+        return fields[1]
+    return fields[-1]
+
+
+def check_settings(source_dir, *, since=None, snapshot=None, max_entries=10):
+    """Problems with the history settings, as messages, for a build to warn
+    about once: a boundary that does not resolve, a shallow clone (whose
+    history is incomplete), a snapshot that cannot be read, and a changelog
+    longer than the snapshot keeps."""
+    problems = []
+    if since:
+        if (
+            _git(
+                ["rev-parse", "--verify", "--quiet", f"{since}^{{commit}}"], source_dir
+            )
+            is None
+        ):
+            problems.append(
+                f"history_since {since!r} is not a commit in the repository being "
+                "built (a shallow clone, or a commit from another repository?); "
+                "the build repository's history is left out"
+            )
+    if since or snapshot:
+        shallow = _git(["rev-parse", "--is-shallow-repository"], source_dir)
+        if shallow is not None and shallow.strip() == "true":
+            problems.append(
+                "the repository being built is a shallow clone, so page history "
+                "is incomplete; fetch its full history"
+            )
+    if snapshot:
         try:
-            rel = (Path(source_dir) / source_file).resolve().relative_to(top).as_posix()
-        except ValueError:
-            rel = None
-        if rel in paths:
-            return rel
-    return source_file if source_file in paths else None
+            data = load_snapshot(snapshot)
+        except (OSError, ValueError) as error:
+            problems.append(f"history_snapshot cannot be read: {error}")
+        else:
+            kept = data.get("max_entries")
+            if kept and int(max_entries) > int(kept):
+                problems.append(
+                    f"changelog_max_entries is {max_entries}, but the snapshot keeps "
+                    f"only {kept} commits a page"
+                )
+    return problems
 
 
-def make_snapshot(repo_dir, pin, repository_url, patterns, max_entries=SNAPSHOT_MAX_ENTRIES):
+def make_snapshot(
+    repo_dir, pin, repository_url, patterns, max_entries=SNAPSHOT_MAX_ENTRIES
+):
     """Read each matching path's history at ``pin`` into a snapshot dict."""
+    shallow = _git(["rev-parse", "--is-shallow-repository"], repo_dir)
+    if shallow is not None and shallow.strip() == "true":
+        raise ValueError(f"{repo_dir} is a shallow clone, so its history is incomplete")
     listing = _git(["ls-tree", "-r", "--name-only", pin], repo_dir)
     if listing is None:
         raise ValueError(f"cannot list the files at {pin} in {repo_dir}")
@@ -248,6 +315,7 @@ def make_snapshot(repo_dir, pin, repository_url, patterns, max_entries=SNAPSHOT_
         "version": SNAPSHOT_VERSION,
         "repository_url": repository_url.rstrip("/"),
         "pin": full_pin,
+        "max_entries": int(max_entries),
         "paths": dict(sorted(paths.items())),
     }
 
@@ -259,9 +327,13 @@ def main(argv=None):
     )
     sub = parser.add_subparsers(dest="command", required=True)
     snap = sub.add_parser("snapshot", help="write a snapshot file")
-    snap.add_argument("--repo", required=True, help="a checkout of the earlier repository")
+    snap.add_argument(
+        "--repo", required=True, help="a checkout of the earlier repository"
+    )
     snap.add_argument("--pin", required=True, help="the commit to read history up to")
-    snap.add_argument("--repository-url", required=True, help="its GitHub URL, for links")
+    snap.add_argument(
+        "--repository-url", required=True, help="its GitHub URL, for links"
+    )
     snap.add_argument(
         "--paths",
         action="append",
@@ -271,8 +343,13 @@ def main(argv=None):
     snap.add_argument("--max-entries", type=int, default=SNAPSHOT_MAX_ENTRIES)
     snap.add_argument("--out", required=True, help="the JSON file to write")
     args = parser.parse_args(argv)
-    data = make_snapshot(args.repo, args.pin, args.repository_url, args.paths, args.max_entries)
-    Path(args.out).write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"{args.out}: {len(data['paths'])} paths at {data['pin'][:7]}", file=sys.stderr)
+    data = make_snapshot(
+        args.repo, args.pin, args.repository_url, args.paths, args.max_entries
+    )
+    Path(args.out).write_text(
+        json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    print(
+        f"{args.out}: {len(data['paths'])} paths at {data['pin'][:7]}", file=sys.stderr
+    )
     return 0
-

@@ -12,6 +12,7 @@ import subprocess
 import pytest
 
 from quantecon_book_theme.page_history import (
+    check_settings,
     git_history,
     load_snapshot,
     main,
@@ -27,14 +28,20 @@ ENV = {
 
 
 def git(repo, *args, when=None, author="Ann Author", email="ann@example.org"):
-    env = {**ENV, "GIT_AUTHOR_NAME": author, "GIT_AUTHOR_EMAIL": email,
-           "GIT_COMMITTER_NAME": author, "GIT_COMMITTER_EMAIL": email}
+    env = {
+        **ENV,
+        "GIT_AUTHOR_NAME": author,
+        "GIT_AUTHOR_EMAIL": email,
+        "GIT_COMMITTER_NAME": author,
+        "GIT_COMMITTER_EMAIL": email,
+    }
     if when is not None:
         stamp = f"{when} +0000"
         env["GIT_AUTHOR_DATE"] = stamp
         env["GIT_COMMITTER_DATE"] = stamp
-    out = subprocess.run(["git", *args], cwd=repo, env=env, check=True,
-                         capture_output=True, text=True)
+    out = subprocess.run(
+        ["git", *args], cwd=repo, env=env, check=True, capture_output=True, text=True
+    )
     return out.stdout.strip()
 
 
@@ -57,11 +64,23 @@ def series(tmp_path):
     commit(repo, "lectures/old_name.md", "# A\n\none\n", "first draft", 1_600_000_000)
     git(repo, "mv", "lectures/old_name.md", "lectures/intro.md")
     git(repo, "commit", "-q", "-m", "rename", when=1_600_000_100)
-    commit(repo, "lectures/intro.md", "# A\n\none\ntwo\n", "series edit",
-           1_600_000_200, author="Bo Builder", email="bo@example.org")
+    commit(
+        repo,
+        "lectures/intro.md",
+        "# A\n\none\ntwo\n",
+        "series edit",
+        1_600_000_200,
+        author="Bo Builder",
+        email="bo@example.org",
+    )
     pin = git(repo, "rev-parse", "HEAD")
-    commit(repo, "lectures/intro.md", "# A\n\none\ntwo\nthree\n",
-           "relayed copy of a monorepo commit", 1_700_000_900)
+    commit(
+        repo,
+        "lectures/intro.md",
+        "# A\n\none\ntwo\nthree\n",
+        "relayed copy of a monorepo commit",
+        1_700_000_900,
+    )
     return repo, pin
 
 
@@ -72,12 +91,24 @@ def monorepo(tmp_path):
     repo = tmp_path / "mono"
     repo.mkdir()
     git(repo, "init", "-q", "-b", "main")
-    commit(repo, "lectures/intro.md", "# A\n\none\ntwo\n",
-           "promote: refresh", 1_650_000_000)
+    commit(
+        repo,
+        "lectures/intro.md",
+        "# A\n\none\ntwo\n",
+        "promote: refresh",
+        1_650_000_000,
+    )
     commit(repo, "sites/prog/home.md", "# Home\n", "site home page", 1_650_000_100)
-    boundary = commit(repo, "sync/manifest.yml", "cutover: x\n", "switch", 1_660_000_000)
-    commit(repo, "lectures/intro.md", "# A\n\none\ntwo\nfour\n",
-           "monorepo edit", 1_670_000_000)
+    boundary = commit(
+        repo, "sync/manifest.yml", "cutover: x\n", "switch", 1_660_000_000
+    )
+    commit(
+        repo,
+        "lectures/intro.md",
+        "# A\n\none\ntwo\nfour\n",
+        "monorepo edit",
+        1_670_000_000,
+    )
     return repo, boundary
 
 
@@ -103,23 +134,44 @@ def test_snapshot_holds_history_to_the_pin_without_emails(series, tmp_path):
     entries = data["paths"]["lectures/intro.md"]
     assert [e["subject"] for e in entries] == ["series edit", "rename", "first draft"]
     assert set(entries[0]) == {"hash", "author", "timestamp", "subject"}
+    assert data["max_entries"] == 50
     assert "example.org" not in json.dumps(data)
 
 
 def test_snapshot_command_writes_the_file(series, tmp_path):
     repo, pin = series
     out = tmp_path / "series.json"
-    assert main(["snapshot", "--repo", str(repo), "--pin", pin,
-                 "--repository-url", "https://github.com/O/series",
-                 "--paths", "lectures/*.md", "--out", str(out)]) == 0
-    assert load_snapshot(out)["paths"]["lectures/intro.md"][0]["subject"] == "series edit"
+    assert (
+        main(
+            [
+                "snapshot",
+                "--repo",
+                str(repo),
+                "--pin",
+                pin,
+                "--repository-url",
+                "https://github.com/O/series",
+                "--paths",
+                "lectures/*.md",
+                "--out",
+                str(out),
+            ]
+        )
+        == 0
+    )
+    assert (
+        load_snapshot(out)["paths"]["lectures/intro.md"][0]["subject"] == "series edit"
+    )
 
 
 def snapshot_file(series, tmp_path):
     repo, pin = series
     path = tmp_path / "series.json"
-    path.write_text(json.dumps(make_snapshot(
-        repo, pin, "https://github.com/O/series", ["lectures/*.md"])))
+    path.write_text(
+        json.dumps(
+            make_snapshot(repo, pin, "https://github.com/O/series", ["lectures/*.md"])
+        )
+    )
     return path
 
 
@@ -127,10 +179,11 @@ def test_page_shows_new_history_then_old_each_change_once(series, monorepo, tmp_
     mono, boundary = monorepo
     snap = snapshot_file(series, tmp_path)
     result = page_history(
-        "intro.md", mono / "lectures",
+        "intro.md",
+        mono / "lectures",
         repository_url="https://github.com/O/mono",
         since=boundary,
-        legacy={"repository_url": "https://github.com/O/series", "snapshot": str(snap)},
+        snapshot=snap,
     )
     messages = [e["message"] for e in result["entries"]]
     # The promotion copy before the boundary and the relayed copy after the
@@ -150,8 +203,10 @@ def test_page_with_only_old_history_dates_from_the_snapshot(series, monorepo, tm
     # A boundary at the tip: nothing in the monorepo after it.
     tip = git(mono, "rev-parse", "HEAD")
     result = page_history(
-        "intro.md", mono / "lectures", since=tip,
-        legacy={"snapshot": str(snap)},
+        "intro.md",
+        mono / "lectures",
+        since=tip,
+        snapshot=snap,
     )
     assert [e["origin"] for e in result["entries"]] == ["legacy"] * 3
     assert result["last_modified"].timestamp() == 1_600_000_200
@@ -161,8 +216,9 @@ def test_page_with_only_old_history_dates_from_the_snapshot(series, monorepo, tm
 def test_the_cap_applies_to_the_combined_list(series, monorepo, tmp_path):
     mono, boundary = monorepo
     snap = snapshot_file(series, tmp_path)
-    result = page_history("intro.md", mono / "lectures", since=boundary,
-                          legacy={"snapshot": str(snap)}, max_entries=2)
+    result = page_history(
+        "intro.md", mono / "lectures", since=boundary, snapshot=snap, max_entries=2
+    )
     assert [e["message"] for e in result["entries"]] == ["monorepo edit", "series edit"]
 
 
@@ -172,8 +228,9 @@ def test_a_site_page_follows_its_mapped_path(monorepo):
     (mono / "lectures" / "home.md").write_text("# Home\n")
     unmapped = page_history("home.md", mono / "lectures")
     assert unmapped["entries"] == []
-    mapped = page_history("home.md", mono / "lectures",
-                          path_map={"home.md": "sites/prog/home.md"})
+    mapped = page_history(
+        "home.md", mono / "lectures", path_map={"home.md": "sites/prog/home.md"}
+    )
     assert [e["message"] for e in mapped["entries"]] == ["site home page"]
 
 
@@ -181,8 +238,7 @@ def test_a_page_in_neither_shows_nothing(series, monorepo, tmp_path):
     mono, boundary = monorepo
     snap = snapshot_file(series, tmp_path)
     (mono / "lectures" / "new.md").write_text("# New\n")
-    result = page_history("new.md", mono / "lectures", since=boundary,
-                          legacy={"snapshot": str(snap)})
+    result = page_history("new.md", mono / "lectures", since=boundary, snapshot=snap)
     assert result == {"entries": [], "last_modified": None, "legacy": None}
 
 
@@ -196,3 +252,69 @@ def test_a_snapshot_of_another_version_is_refused(tmp_path):
     bad.write_text(json.dumps({"version": 99, "paths": {}}))
     with pytest.raises(ValueError, match="snapshot version"):
         load_snapshot(bad)
+
+
+def test_a_page_renamed_after_the_boundary_finds_its_old_history(
+    series, monorepo, tmp_path
+):
+    mono, boundary = monorepo
+    snap = snapshot_file(series, tmp_path)
+    git(mono, "mv", "lectures/intro.md", "lectures/welcome.md")
+    git(mono, "commit", "-q", "-m", "rename in the monorepo", when=1_680_000_000)
+    result = page_history(
+        "welcome.md", mono / "lectures", since=boundary, snapshot=snap
+    )
+    assert [e["message"] for e in result["entries"]] == [
+        "rename in the monorepo",
+        "monorepo edit",
+        "series edit",
+        "rename",
+        "first draft",
+    ]
+    assert result["legacy"]["path"] == "lectures/intro.md"
+
+
+def test_last_changed_is_the_first_entry(series, monorepo, tmp_path):
+    mono, boundary = monorepo
+    snap = snapshot_file(series, tmp_path)
+    result = page_history("intro.md", mono / "lectures", since=boundary, snapshot=snap)
+    assert result["last_modified"] == result["entries"][0]["date"]
+
+
+def test_settings_that_would_hide_history_are_reported(series, monorepo, tmp_path):
+    mono, boundary = monorepo
+    snap = snapshot_file(series, tmp_path)
+    assert check_settings(mono / "lectures", since=boundary, snapshot=snap) == []
+    problems = check_settings(mono / "lectures", since="0" * 40)
+    assert any("history_since" in p for p in problems)
+    problems = check_settings(mono / "lectures", snapshot=tmp_path / "missing.json")
+    assert any("cannot be read" in p for p in problems)
+    problems = check_settings(mono / "lectures", snapshot=snap, max_entries=80)
+    assert any("keeps only 50" in p for p in problems)
+
+
+def test_a_shallow_clone_is_reported_and_refused(series, monorepo, tmp_path):
+    mono, boundary = monorepo
+    shallow = tmp_path / "shallow"
+    subprocess.run(
+        ["git", "clone", "-q", "--depth", "1", f"file://{mono}", str(shallow)],
+        check=True,
+        env=ENV,
+    )
+    problems = check_settings(shallow / "lectures", since="HEAD")
+    assert any("shallow clone" in p for p in problems)
+    with pytest.raises(ValueError, match="shallow"):
+        make_snapshot(shallow, "HEAD", "https://github.com/O/mono", ["lectures/*.md"])
+
+
+def test_theme_conf_declares_every_option_the_theme_reads():
+    """A strict build (sphinx -W) fails on an option theme.conf does not declare."""
+    import re
+    from pathlib import Path
+
+    src = Path(__file__).parent.parent / "src" / "quantecon_book_theme"
+    code = (src / "__init__.py").read_text() + (src / "launch.py").read_text()
+    read = set(re.findall(r'config_theme\.get\(\s*"([a-z_]+)"', code))
+    conf = (src / "theme" / "quantecon_book_theme" / "theme.conf").read_text()
+    declared = set(re.findall(r"^([a-z_]+)\s*=", conf, re.M))
+    assert read - declared == set()

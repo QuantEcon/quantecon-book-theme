@@ -16,7 +16,7 @@ from sphinx.util.fileutil import copy_asset
 from sphinx.util.osutil import ensuredir
 
 from .launch import add_hub_urls
-from .page_history import page_history
+from .page_history import check_settings, page_history
 
 __version__ = "0.22.2"
 """quantecon-book-theme version"""
@@ -670,14 +670,14 @@ def add_to_context(app, pagename, templatename, context, doctree):
         source_file = app.env.doc2path(pagename, base=False)
         source_dir = app.srcdir
 
-        max_changelog_entries = config_theme.get("changelog_max_entries", 10)
+        max_changelog_entries = int(config_theme.get("changelog_max_entries") or 10)
         history_since = config_theme.get("history_since") or None
         history_path_map = config_theme.get("history_path_map") or {}
-        history_legacy = config_theme.get("history_legacy") or {}
+        history_snapshot = _history_snapshot_path(app, config_theme)
         context["history_legacy"] = None
         mapped_source = None
 
-        if history_since or history_path_map or history_legacy:
+        if history_since or history_path_map or history_snapshot:
             # A page's history from two repositories (page_history.py).
             history = page_history(
                 source_file,
@@ -685,8 +685,7 @@ def add_to_context(app, pagename, templatename, context, doctree):
                 repository_url=(config_theme.get("repository_url") or "").rstrip("/"),
                 since=history_since,
                 path_map=history_path_map,
-                legacy=history_legacy,
-                legacy_base=app.confdir,
+                snapshot=history_snapshot,
                 max_entries=max_changelog_entries,
             )
             last_modified = history["last_modified"]
@@ -703,7 +702,7 @@ def add_to_context(app, pagename, templatename, context, doctree):
 
         if last_modified:
             # Get date format from theme options, default to "%b %d, %Y"
-            date_format = config_theme.get("last_modified_date_format", "%b %d, %Y")
+            date_format = config_theme.get("last_modified_date_format") or "%b %d, %Y"
             context["last_modified_date"] = last_modified.strftime(date_format)
             context["last_modified_iso"] = last_modified.isoformat()
         else:
@@ -775,6 +774,34 @@ def add_to_context(app, pagename, templatename, context, doctree):
 
 
 @lru_cache(maxsize=None)
+def _history_snapshot_path(app, config_theme):
+    """The history_snapshot option as a path: relative to the configuration
+    directory (a Jupyter Book's folder, which has no conf.py) unless
+    absolute."""
+    value = config_theme.get("history_snapshot") or ""
+    if not value:
+        return None
+    path = Path(value)
+    return path if path.is_absolute() else Path(app.confdir) / path
+
+
+def check_history_settings(app):
+    """Warn once per build about history settings that would quietly leave
+    history out (page_history.check_settings)."""
+    config_theme = app.config.html_theme_options or {}
+    since = config_theme.get("history_since") or None
+    snapshot = _history_snapshot_path(app, config_theme)
+    if not (since or snapshot):
+        return
+    for problem in check_settings(
+        app.srcdir,
+        since=since,
+        snapshot=snapshot,
+        max_entries=int(config_theme.get("changelog_max_entries") or 10),
+    ):
+        SPHINX_LOGGER.warning(problem)
+
+
 def _gen_hash(path: str) -> str:
     return hashlib.sha1(path.read_bytes()).hexdigest()
 
@@ -993,6 +1020,7 @@ def setup(app):
     app.connect("builder-inited", add_plugins_list)
     app.connect("builder-inited", validate_announcement)
     app.connect("builder-inited", validate_color_scheme)
+    app.connect("builder-inited", check_history_settings)
     app.connect("builder-inited", setup_pygments_css)
     app.connect("html-page-context", hash_html_assets)
     app.connect("html-page-context", add_pygments_style_class)

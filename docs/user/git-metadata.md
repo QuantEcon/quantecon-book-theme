@@ -74,18 +74,15 @@ changed" is the newest of either. Three options, all off by default:
 | Option | Value | Effect |
 |---|---|---|
 | `history_since` | A commit in the build repository (a full SHA) | Lists only the page's commits after it, leaving out the copies made there before the move. |
-| `history_legacy` | `{"repository_url": ..., "snapshot": ...}` | Adds the earlier repository's commits for the page, read from the snapshot file (a path relative to `conf.py`), and an "earlier history" link to them. |
-| `history_path_map` | A mapping from a page's source path (relative to the source directory, with its suffix) to a path in the build repository | Follows the mapped path for a page the build copies into place, which has no history at its built path. |
+| `history_snapshot` | The path of a snapshot of the earlier repository's history (relative to the configuration directory, which for a Jupyter Book is the book's folder, unless absolute) | Adds the earlier repository's commits for the page, each linked to that repository, and an "earlier history" link to them. |
+| `history_path_map` | A mapping from a page's source path (relative to the source directory, with its suffix) to a path from the build repository's top level | Follows the mapped path for a page the build copies into place, which has no history at its built path. The full-history link follows it too. |
 
 ```python
 html_theme_options = {
     ...
     "repository_url": "https://github.com/QuantEcon/lectures",
     "history_since": "e925e58062c9dacea54d3ffca69a1213dd9bf16a",
-    "history_legacy": {
-        "repository_url": "https://github.com/QuantEcon/lecture-dp",
-        "snapshot": "../sync/history/dp.json",
-    },
+    "history_snapshot": "../sync/history/dp.json",
     "history_path_map": {"intro.md": "sites/dp/intro.md"},
 }
 ```
@@ -104,13 +101,19 @@ It reads each matching file's history with `git log --follow` up to that
 commit (so history from before a rename is kept), keys it by the file's path
 at that commit, and keeps the newest 50 commits a file. Each entry holds the
 commit's hash, the author's name, the time and the subject; it holds no email
-addresses, so it can be kept in a public repository. The page is matched to
-the snapshot by its path from the build repository's top level, which is the
-same path in the earlier repository.
+addresses, so it can be kept in a public repository. It also records the
+earlier repository's URL, which the links use, and the commit it was read up
+to. It refuses a shallow clone. The page is matched to the snapshot by its
+path from the build repository's top level, which is the same path in the
+earlier repository; a page renamed in the build repository after
+`history_since` is matched by its name before the rename.
 
 The build repository still needs its history from `history_since` on, so a
 shallow clone will not do. The earlier repository is needed only to make the
-snapshot.
+snapshot. The build warns, once, if `history_since` is not a commit in the
+repository being built, if that repository is a shallow clone, if the snapshot
+cannot be read, or if `changelog_max_entries` is more than the snapshot keeps;
+with `-W` the warning fails the build.
 
 ## Disabling
 
