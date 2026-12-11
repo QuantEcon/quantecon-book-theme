@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A page's history from two repositories, for a migration period** (#488) — when a site's pages have moved from another repository, the "Last changed" date and the changelog can now show both: the build repository's commits for the page, then the earlier repository's, each linked to its own repository. Three new options, all off by default, so a site that sets none is unchanged: `history_since`, a commit in the build repository (the page's history there lists only later commits, leaving out copies made before the move); `history_legacy`, the earlier repository's URL and a snapshot of its history up to a fixed commit, which adds an "earlier history" link to that repository; and `history_path_map`, for pages the build copies into place, which have no history at their built path. The snapshot is a JSON file made once with `python -m quantecon_book_theme.history_snapshot snapshot`, reading each page's history with `--follow` up to the given commit; it holds commit hashes, author names, times and subjects, and no email addresses. See [Git-Based Metadata](https://quantecon.github.io/quantecon-book-theme/user/git-metadata.html).
+
 ## [0.22.2] - 2026-11-05
 
 ### Fixed

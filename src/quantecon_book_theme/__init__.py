@@ -16,6 +16,7 @@ from sphinx.util.fileutil import copy_asset
 from sphinx.util.osutil import ensuredir
 
 from .launch import add_hub_urls
+from .page_history import page_history
 
 __version__ = "0.22.2"
 """quantecon-book-theme version"""
@@ -669,8 +670,37 @@ def add_to_context(app, pagename, templatename, context, doctree):
         source_file = app.env.doc2path(pagename, base=False)
         source_dir = app.srcdir
 
-        # Get last modified date
-        last_modified = get_git_last_modified(source_file, source_dir)
+        max_changelog_entries = config_theme.get("changelog_max_entries", 10)
+        history_since = config_theme.get("history_since") or None
+        history_path_map = config_theme.get("history_path_map") or {}
+        history_legacy = config_theme.get("history_legacy") or {}
+        context["history_legacy"] = None
+        mapped_source = None
+
+        if history_since or history_path_map or history_legacy:
+            # A page's history from two repositories (page_history.py).
+            history = page_history(
+                source_file,
+                source_dir,
+                repository_url=(config_theme.get("repository_url") or "").rstrip("/"),
+                since=history_since,
+                path_map=history_path_map,
+                legacy=history_legacy,
+                legacy_base=app.confdir,
+                max_entries=max_changelog_entries,
+            )
+            last_modified = history["last_modified"]
+            changelog = history["entries"]
+            for entry in changelog:
+                entry["relative_time"] = get_relative_time(entry["date"])
+            context["history_legacy"] = history["legacy"]
+            mapped_source = history_path_map.get(str(source_file).replace("\\", "/"))
+        else:
+            last_modified = get_git_last_modified(source_file, source_dir)
+            changelog = get_git_changelog(
+                source_file, source_dir, max_changelog_entries
+            )
+
         if last_modified:
             # Get date format from theme options, default to "%b %d, %Y"
             date_format = config_theme.get("last_modified_date_format", "%b %d, %Y")
@@ -679,9 +709,6 @@ def add_to_context(app, pagename, templatename, context, doctree):
         else:
             context["last_modified_date"] = None
 
-        # Get changelog entries
-        max_changelog_entries = config_theme.get("changelog_max_entries", 10)
-        changelog = get_git_changelog(source_file, source_dir, max_changelog_entries)
         context["changelog_entries"] = changelog
         context["has_git_info"] = last_modified is not None and len(changelog) > 0
 
@@ -691,7 +718,10 @@ def add_to_context(app, pagename, templatename, context, doctree):
             context["theme_repository_url"] = repo_url.rstrip("/")
             # Construct full path including path_to_docs
             path_to_docs = config_theme.get("path_to_docs", "")
-            if path_to_docs:
+            if mapped_source:
+                # history_path_map gives the path from the repository's top.
+                full_source_path = mapped_source
+            elif path_to_docs:
                 full_source_path = f"{path_to_docs}/{source_file}".replace("//", "/")
             else:
                 full_source_path = source_file
@@ -703,6 +733,7 @@ def add_to_context(app, pagename, templatename, context, doctree):
         context["last_modified_date"] = None
         context["changelog_entries"] = []
         context["has_git_info"] = False
+        context["history_legacy"] = None
         context["theme_repository_url"] = None
         context["theme_source_file"] = None
 
