@@ -671,8 +671,7 @@ def add_to_context(app, pagename, templatename, context, doctree):
         source_dir = app.srcdir
 
         max_changelog_entries = int(config_theme.get("changelog_max_entries") or 10)
-        history_since = config_theme.get("history_since") or None
-        history_path_map = config_theme.get("history_path_map") or {}
+        history_since, history_path_map = _history_options(config_theme)
         history_snapshot = _history_snapshot_path(app, config_theme)
         context["history_legacy"] = None
         mapped_source = None
@@ -773,12 +772,34 @@ def add_to_context(app, pagename, templatename, context, doctree):
             context[key] = _string_or_bool(context[key])
 
 
-@lru_cache(maxsize=None)
+def _history_options(config_theme):
+    """``history_since`` and ``history_path_map``, normalised.
+
+    theme.conf gives every default as a string, so an unset option arrives as
+    "" (or, for a mapping, possibly "{}"); a site's own values arrive as set
+    in conf.py or _config.yml. A mapping given as a string is read as JSON.
+    """
+    since = config_theme.get("history_since") or None
+    if isinstance(since, str):
+        since = since.strip() or None
+    path_map = config_theme.get("history_path_map") or {}
+    if isinstance(path_map, str):
+        text = path_map.strip()
+        path_map = json.loads(text) if text else {}
+    if not isinstance(path_map, dict):
+        raise ValueError(
+            f"history_path_map must be a mapping of paths, not {path_map!r}"
+        )
+    return since, path_map
+
+
 def _history_snapshot_path(app, config_theme):
     """The history_snapshot option as a path: relative to the configuration
     directory (a Jupyter Book's folder, which has no conf.py) unless
     absolute."""
     value = config_theme.get("history_snapshot") or ""
+    if isinstance(value, str):
+        value = value.strip()
     if not value:
         return None
     path = Path(value)
@@ -789,7 +810,7 @@ def check_history_settings(app):
     """Warn once per build about history settings that would quietly leave
     history out (page_history.check_settings)."""
     config_theme = app.config.html_theme_options or {}
-    since = config_theme.get("history_since") or None
+    since, _ = _history_options(config_theme)
     snapshot = _history_snapshot_path(app, config_theme)
     if not (since or snapshot):
         return
@@ -802,6 +823,7 @@ def check_history_settings(app):
         SPHINX_LOGGER.warning(problem)
 
 
+@lru_cache(maxsize=None)
 def _gen_hash(path: str) -> str:
     return hashlib.sha1(path.read_bytes()).hexdigest()
 

@@ -318,3 +318,117 @@ def test_theme_conf_declares_every_option_the_theme_reads():
     conf = (src / "theme" / "quantecon_book_theme" / "theme.conf").read_text()
     declared = set(re.findall(r"^([a-z_]+)\s*=", conf, re.M))
     assert read - declared == set()
+
+
+@pytest.mark.parametrize(
+    "options, expected",
+    [
+        # theme.conf's defaults, as Sphinx passes them: strings.
+        ({"history_since": "", "history_path_map": ""}, (None, {})),
+        ({"history_since": " ", "history_path_map": "{}"}, (None, {})),
+        ({}, (None, {})),
+        # A site's own values.
+        (
+            {"history_since": "abc123", "history_path_map": {"intro.md": "s/intro.md"}},
+            ("abc123", {"intro.md": "s/intro.md"}),
+        ),
+        ({"history_path_map": '{"a.md": "b.md"}'}, (None, {"a.md": "b.md"})),
+    ],
+)
+def test_history_options_are_off_unless_set(options, expected):
+    from quantecon_book_theme import _history_options
+
+    assert _history_options(options) == expected
+
+
+def test_a_history_path_map_that_is_not_a_mapping_is_refused():
+    from quantecon_book_theme import _history_options
+
+    with pytest.raises(ValueError, match="history_path_map"):
+        _history_options({"history_path_map": ["intro.md"]})
+
+
+def test_a_strict_build_shows_both_histories(series, tmp_path):
+    """The whole path, in a real `sphinx-build -W`: a site built from a
+    monorepo shows a page's commits after the boundary, then the series'
+    from the snapshot, each linked to its repository; a copied site page
+    follows its mapped path. Commits before the boundary are hidden for
+    every page, site pages included."""
+    import shutil
+    from pathlib import Path
+
+    from bs4 import BeautifulSoup
+
+    base = Path(__file__).parent / "sites" / "base"
+    mono = tmp_path / "mono"
+    book = mono / "lectures"
+    shutil.copytree(base, book, ignore=shutil.ignore_patterns("_build"))
+    git(mono, "init", "-q", "-b", "main")
+    git(mono, "add", "-A")
+    git(mono, "commit", "-q", "-m", "promote: refresh", when=1_650_000_000)
+    commit(mono, "sites/prog/page2.md", "# Page 2\n", "site page", 1_650_000_050)
+    boundary = commit(
+        mono, "sync/manifest.yml", "cutover: x\n", "switch", 1_660_000_000
+    )
+    page1 = (book / "page1.md").read_text()
+    commit(
+        mono, "lectures/page1.md", page1 + "\nMore.\n", "monorepo edit", 1_670_000_000
+    )
+    commit(
+        mono, "sites/prog/page2.md", "# Page 2\n\nNew.\n", "site edit", 1_670_000_100
+    )
+
+    # The series had page1.md at the same path.
+    repo, _ = series
+    shutil.copy(book / "page1.md", repo / "lectures" / "page1.md")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "series page1", when=1_600_000_300)
+    pin = git(repo, "rev-parse", "HEAD")
+    snap = tmp_path / "series.json"
+    snap.write_text(
+        json.dumps(
+            make_snapshot(repo, pin, "https://github.com/O/series", ["lectures/*.md"])
+        )
+    )
+
+    options = {
+        "repository_url": "https://github.com/O/mono",
+        "path_to_docs": "lectures",
+        "history_since": boundary,
+        "history_snapshot": str(snap),
+        "history_path_map": {"page2.md": "sites/prog/page2.md"},
+    }
+    conf = book / "conf.py"
+    conf.write_text(
+        conf.read_text() + "\nhtml_theme_options.update(" + repr(options) + ")\n"
+    )
+    subprocess.run(
+        ["sphinx-build", ".", "_build/html", "-a", "-W"],
+        cwd=book,
+        check=True,
+        capture_output=True,
+        env=ENV,
+    )
+
+    html = BeautifulSoup((book / "_build/html/page1.html").read_text(), "html.parser")
+    entries = html.select("#changelog-content .changelog-entry")
+    messages = [
+        e.select_one(".changelog-message").get_text(strip=True) for e in entries
+    ]
+    assert messages[:2] == ["monorepo edit", "series page1"]
+    assert "promote: refresh" not in messages
+    links = [e.select_one("a.changelog-hash")["href"] for e in entries[:2]]
+    assert links[0].startswith("https://github.com/O/mono/commit/")
+    assert links[1].startswith("https://github.com/O/series/commit/")
+    assert "changelog-entry--earlier" in entries[1]["class"]
+    earlier = html.find("a", string="earlier history")
+    assert earlier["href"] == (
+        "https://github.com/O/series/commits/" + pin + "/lectures/page1.md"
+    )
+    assert html.select_one("#changelog-toggle") is not None
+
+    page2 = BeautifulSoup((book / "_build/html/page2.html").read_text(), "html.parser")
+    messages = [e.get_text(strip=True) for e in page2.select(".changelog-message")]
+    assert messages == ["site edit"]
+    full = page2.find("a", string="full history")
+    assert full["href"] == "https://github.com/O/mono/commits/main/sites/prog/page2.md"
