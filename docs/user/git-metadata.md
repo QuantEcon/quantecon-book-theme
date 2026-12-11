@@ -69,7 +69,7 @@ A site whose pages have moved from another repository (a lecture series moving
 into a shared repository, say) can show each page's history from both, for a
 migration period: the build repository's commits for the page first, then the
 earlier repository's, each linked to its own repository's commit page. "Last
-changed" is the newest of either. Three options, all off by default:
+changed" is the date of the first entry. Three options, all off by default:
 
 | Option | Value | Effect |
 |---|---|---|
@@ -99,7 +99,11 @@ python -m quantecon_book_theme.history_snapshot snapshot \
 
 It reads each matching file's history with `git log --follow` up to that
 commit (so history from before a rename is kept), keys it by the file's path
-at that commit, and keeps the newest 50 commits a file. Each entry holds the
+at that commit, and keeps the newest 50 commits a file. `--paths` is a glob
+matched against each path at that commit, and its `*` also matches `/`, so
+`lectures/*.md` takes in files in folders under `lectures/` too. A file whose
+history git cannot read stops the command, so a page's history is never left
+out of the snapshot unnoticed. Each entry holds the
 commit's hash, the author's name, the time and the subject; it holds no email
 addresses, so it can be kept in a public repository. It also records the
 earlier repository's URL, which the links use, and the commit it was read up
@@ -112,8 +116,10 @@ The build repository still needs its history from `history_since` on, so a
 shallow clone will not do. The earlier repository is needed only to make the
 snapshot. The build warns, once, if `history_since` is not a commit in the
 repository being built, if that repository is a shallow clone, if the snapshot
-cannot be read, or if `changelog_max_entries` is more than the snapshot keeps;
-with `-W` the warning fails the build.
+cannot be read (pages then show the build repository's history alone), or if
+`changelog_max_entries` is more than the snapshot keeps; with `-W` the warning
+fails the build. The warnings have the type `quantecon_book_theme.history`, so
+`suppress_warnings` can silence them.
 
 ## Disabling
 

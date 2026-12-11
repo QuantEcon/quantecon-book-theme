@@ -432,3 +432,62 @@ def test_a_strict_build_shows_both_histories(series, tmp_path):
     assert messages == ["site edit"]
     full = page2.find("a", string="full history")
     assert full["href"] == "https://github.com/O/mono/commits/main/sites/prog/page2.md"
+
+
+def test_a_rename_just_after_the_boundary_finds_the_old_history(
+    series, monorepo, tmp_path
+):
+    """The rename is the first commit after the boundary, so the page's oldest
+    commit in the range is the rename itself (git's R status)."""
+    mono, _ = monorepo
+    snap = snapshot_file(series, tmp_path)
+    boundary = git(mono, "rev-parse", "HEAD")
+    git(mono, "mv", "lectures/intro.md", "lectures/welcome.md")
+    git(mono, "commit", "-q", "-m", "rename first", when=1_690_000_000)
+    result = page_history(
+        "welcome.md", mono / "lectures", since=boundary, snapshot=snap
+    )
+    assert result["legacy"]["path"] == "lectures/intro.md"
+    assert [e["message"] for e in result["entries"]][:2] == [
+        "rename first",
+        "series edit",
+    ]
+
+
+def test_an_unreadable_snapshot_leaves_the_build_history(monorepo, tmp_path):
+    mono, boundary = monorepo
+    result = page_history(
+        "intro.md",
+        mono / "lectures",
+        since=boundary,
+        snapshot=tmp_path / "missing.json",
+    )
+    assert [e["message"] for e in result["entries"]] == ["monorepo edit"]
+    assert result["legacy"] is None
+
+
+def test_the_generator_stops_when_git_cannot_read_a_history(series, monkeypatch):
+    import importlib
+
+    # The package exports a function of the same name, so import the module.
+    ph = importlib.import_module("quantecon_book_theme.page_history")
+
+    repo, pin = series
+    real = ph._git
+
+    def failing(args, cwd):
+        return None if args[0] == "log" else real(args, cwd)
+
+    monkeypatch.setattr(ph, "_git", failing)
+    with pytest.raises(ValueError, match="git log failed"):
+        make_snapshot(repo, pin, "https://github.com/O/series", ["lectures/*.md"])
+
+
+@pytest.mark.parametrize(
+    "value, expected", [(None, 10), ("", 10), ("10", 10), (5, 5), ("0", 0), (0, 0)]
+)
+def test_changelog_max_entries(value, expected):
+    from quantecon_book_theme import _changelog_max_entries
+
+    options = {} if value is None else {"changelog_max_entries": value}
+    assert _changelog_max_entries(options) == expected

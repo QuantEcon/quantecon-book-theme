@@ -670,7 +670,7 @@ def add_to_context(app, pagename, templatename, context, doctree):
         source_file = app.env.doc2path(pagename, base=False)
         source_dir = app.srcdir
 
-        max_changelog_entries = int(config_theme.get("changelog_max_entries") or 10)
+        max_changelog_entries = _changelog_max_entries(config_theme)
         history_since, history_path_map = _history_options(config_theme)
         history_snapshot = _history_snapshot_path(app, config_theme)
         context["history_legacy"] = None
@@ -772,6 +772,15 @@ def add_to_context(app, pagename, templatename, context, doctree):
             context[key] = _string_or_bool(context[key])
 
 
+def _changelog_max_entries(config_theme):
+    """changelog_max_entries as an int: 10 when unset (theme.conf's default
+    arrives as the string "10"), and 0, which hides the changelog, kept."""
+    value = config_theme.get("changelog_max_entries")
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return 10
+    return int(value)
+
+
 def _history_options(config_theme):
     """``history_since`` and ``history_path_map``, normalised.
 
@@ -818,9 +827,9 @@ def check_history_settings(app):
         app.srcdir,
         since=since,
         snapshot=snapshot,
-        max_entries=int(config_theme.get("changelog_max_entries") or 10),
+        max_entries=_changelog_max_entries(config_theme),
     ):
-        SPHINX_LOGGER.warning(problem)
+        SPHINX_LOGGER.warning(problem, type="quantecon_book_theme", subtype="history")
 
 
 @lru_cache(maxsize=None)

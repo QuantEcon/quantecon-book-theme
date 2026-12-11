@@ -328,9 +328,9 @@ body.dark-theme .toctree-wrapper .caption-text {
                                 {% else %}
                                 <span class="changelog-hash">{{ entry.hash }}</span>
                                 {% endif %}
-                                <span class="changelog-author">{{ entry.author }}</span>
+                                <span class="changelog-author">{{ entry.author|e }}</span>
                                 <span class="changelog-time">{{ entry.relative_time }}</span>
-                                <span class="changelog-message">{{ entry.message }}</span>
+                                <span class="changelog-message">{{ entry.message|e }}</span>
                             </li>
                             {% endfor %}
                         </ul>

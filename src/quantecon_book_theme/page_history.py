@@ -90,15 +90,19 @@ def _parse_log(output):
     return entries
 
 
-def git_history(repo_dir, path, *, since=None, until=None, max_entries=None):
+def git_history(
+    repo_dir, path, *, since=None, until=None, max_entries=None, strict=False
+):
     """The commits that touched ``path`` in the repository at ``repo_dir``.
 
     Newest first, following renames. ``since``: only commits not reachable
     from this one (the boundary itself excluded). ``until``: read from this
     commit rather than ``HEAD``. Returns [] if git fails or the path has no
-    history.
+    history; with ``strict``, a failure raises instead.
     """
     if _git(["rev-parse", "--git-dir"], repo_dir) is None:
+        if strict:
+            raise ValueError(f"{repo_dir} is not a git repository")
         return []
     tip = until or "HEAD"
     revision = f"{since}..{tip}" if since else tip
@@ -106,7 +110,10 @@ def git_history(repo_dir, path, *, since=None, until=None, max_entries=None):
     if max_entries:
         args.append(f"-{int(max_entries)}")
     args += [revision, "--", str(path)]
-    return _parse_log(_git(args, repo_dir))
+    output = _git(args, repo_dir)
+    if output is None and strict:
+        raise ValueError(f"git log failed or timed out for {path} in {repo_dir}")
+    return _parse_log(output)
 
 
 @lru_cache(maxsize=16)
@@ -198,14 +205,19 @@ def page_history(
     old = []
     legacy_info = None
     if snapshot:
-        data = load_snapshot(snapshot)
+        try:
+            data = load_snapshot(snapshot)
+        except (OSError, ValueError):
+            # check_settings reports it once for the build; the page shows
+            # the build repository's history alone.
+            data = {}
         paths = data.get("paths", {})
         # The snapshot is keyed by the page's path in the earlier repository.
         # That is the path the page is built from (a site's own pages are
         # copied into place under the same name), or, for a page renamed
         # after the boundary, its name before the rename.
         key = next(
-            (k for k in (earliest_path, built_path, source_file) if k and k in paths),
+            (k for k in (earliest_path, built_path) if k and k in paths),
             None,
         )
         old = paths.get(key, []) if key else []
@@ -308,7 +320,9 @@ def make_snapshot(
     for path in listing.splitlines():
         if not any(fnmatch.fnmatchcase(path, p) for p in patterns):
             continue
-        history = git_history(repo_dir, path, until=full_pin, max_entries=max_entries)
+        history = git_history(
+            repo_dir, path, until=full_pin, max_entries=max_entries, strict=True
+        )
         if history:
             paths[path] = history
     return {
