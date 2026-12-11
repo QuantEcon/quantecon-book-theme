@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The changelog's two history links are named after their repositories** — on a page with history from a snapshot, the header read "Changelog (full history; earlier history)", though the first link opens only the build repository's log, which starts at the copies made before the move. It now reads, for example, "Changelog (QuantEcon/lectures; earlier in lecture-dp)": the build repository's owner and name from `repository_url`, and the earlier repository's name from the snapshot's `repository_url`. The links' targets are unchanged. A page without snapshot history, and every site with one repository, keeps "full history"; so does a URL with no owner and name to read.
+
+### Fixed
+- **A page the history snapshot does not cover keeps its history under `history_since`** — in 0.23.0 the boundary applied to every page, so a page the earlier repository never had (a page a site borrows from another series, such as `mccall_risk` on the dp site) lost the build repository's commits from before the boundary and, with none after it, showed no history and no "Last changed" at all. With a snapshot set, `history_since` now applies only to the pages the snapshot has an entry for; any other page (including one whose entry is empty) shows the build repository's full history, as without `history_since`, so no page shows less than without the options. The build names such pages once, in an information line starting `page history:` that does not fail a strict (`-W`) build, so a snapshot made with the wrong `--paths` still shows. With `history_since` and no snapshot, the boundary applies to every page, as before.
+
 ## [0.23.0] - 2026-12-11
 
 ### Added

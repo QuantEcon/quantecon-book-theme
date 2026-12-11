@@ -5,6 +5,7 @@ import json
 import os
 import hashlib
 from functools import lru_cache
+from urllib.parse import urlparse
 import subprocess
 from datetime import datetime, timedelta, timezone
 
@@ -16,7 +17,7 @@ from sphinx.util.fileutil import copy_asset
 from sphinx.util.osutil import ensuredir
 
 from .launch import add_hub_urls
-from .page_history import check_settings, page_history
+from .page_history import check_settings, page_history, uncovered_pages
 
 __version__ = "0.23.0"
 """quantecon-book-theme version"""
@@ -691,7 +692,9 @@ def add_to_context(app, pagename, templatename, context, doctree):
             changelog = history["entries"]
             for entry in changelog:
                 entry["relative_time"] = get_relative_time(entry["date"])
-            context["history_legacy"] = history["legacy"]
+            context["history_legacy"] = _with_repository_names(
+                history["legacy"], config_theme.get("repository_url")
+            )
             mapped_source = history_path_map.get(str(source_file).replace("\\", "/"))
         else:
             last_modified = get_git_last_modified(source_file, source_dir)
@@ -781,6 +784,37 @@ def _changelog_max_entries(config_theme):
     return int(value)
 
 
+def _repository_name(url, owner=True):
+    """A repository's name from its URL (``https://github.com/OWNER/NAME``,
+    the first two parts of its path): ``OWNER/NAME``, or ``NAME`` alone when
+    ``owner`` is false. None if it is not an http(s) URL with an owner and
+    name, so another form (an SSH address, say) keeps the old link names."""
+    parsed = urlparse(str(url or ""))
+    if parsed.scheme not in ("http", "https"):
+        return None
+    parts = [p for p in parsed.path.split("/") if p]
+    if len(parts) < 2:
+        return None
+    owner_name, name = parts[0], parts[1].removesuffix(".git")
+    if not name:
+        return None
+    return f"{owner_name}/{name}" if owner else name
+
+
+def _with_repository_names(legacy, repository_url):
+    """The page's earlier-history record with the names its two changelog
+    links show: the build repository as ``OWNER/NAME`` and the earlier one as
+    ``NAME``. Either missing, it is returned unchanged, and the links keep
+    "full history" and "earlier history"."""
+    if not legacy:
+        return legacy
+    build_name = _repository_name(repository_url)
+    name = _repository_name(legacy.get("repository_url"), owner=False)
+    if not (build_name and name):
+        return legacy
+    return {**legacy, "build_name": build_name, "name": name}
+
+
 def _history_options(config_theme):
     """``history_since`` and ``history_path_map``, normalised.
 
@@ -830,6 +864,36 @@ def check_history_settings(app):
         max_entries=_changelog_max_entries(config_theme),
     ):
         SPHINX_LOGGER.warning(problem, type="quantecon_book_theme", subtype="history")
+
+
+def report_uncovered_history(app, env):
+    """With ``history_since`` and ``history_snapshot`` both set, name once per
+    build the pages the snapshot has no entry for: they keep the build
+    repository's full history (page_history). It is information, not a
+    warning, so a strict (``-W``) build passes: a site can have such a page
+    by design, and the line still shows a snapshot made with the wrong
+    ``--paths``."""
+    config_theme = app.config.html_theme_options or {}
+    since, path_map = _history_options(config_theme)
+    snapshot = _history_snapshot_path(app, config_theme)
+    if not (since and snapshot):
+        return
+    source_files = [
+        str(env.doc2path(doc, base=False)) for doc in sorted(env.found_docs)
+    ]
+    pages = uncovered_pages(
+        app.srcdir, source_files, since=since, snapshot=snapshot, path_map=path_map
+    )
+    if not pages:
+        return
+    shown = ", ".join(pages[:20])
+    if len(pages) > 20:
+        shown += f", and {len(pages) - 20} more"
+    SPHINX_LOGGER.info(
+        f"page history: {len(pages)} page(s) have no entry in history_snapshot, "
+        f"so history_since does not apply to them and they show their full "
+        f"history from the build repository: {shown}"
+    )
 
 
 @lru_cache(maxsize=None)
@@ -1052,6 +1116,7 @@ def setup(app):
     app.connect("builder-inited", validate_announcement)
     app.connect("builder-inited", validate_color_scheme)
     app.connect("builder-inited", check_history_settings)
+    app.connect("env-updated", report_uncovered_history)
     app.connect("builder-inited", setup_pygments_css)
     app.connect("html-page-context", hash_html_assets)
     app.connect("html-page-context", add_pygments_style_class)
