@@ -491,3 +491,30 @@ def test_changelog_max_entries(value, expected):
 
     options = {} if value is None else {"changelog_max_entries": value}
     assert _changelog_max_entries(options) == expected
+
+
+def test_non_ascii_names_are_kept_as_they_are(tmp_path):
+    """git quotes non-ASCII paths by default (core.quotePath); the snapshot's
+    keys and the rename lookup use the names themselves."""
+    series = tmp_path / "series"
+    series.mkdir()
+    git(series, "init", "-q", "-b", "main")
+    commit(series, "lectures/café.md", "# Café\n", "café draft", 1_600_000_000)
+    pin = git(series, "rev-parse", "HEAD")
+    data = make_snapshot(series, pin, "https://github.com/O/series", ["lectures/*.md"])
+    assert list(data["paths"]) == ["lectures/café.md"]
+    snap = tmp_path / "series.json"
+    snap.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    mono = tmp_path / "mono"
+    mono.mkdir()
+    git(mono, "init", "-q", "-b", "main")
+    commit(mono, "lectures/café.md", "# Café\n", "promote: refresh", 1_650_000_000)
+    boundary = git(mono, "rev-parse", "HEAD")
+    git(mono, "mv", "lectures/café.md", "lectures/welcome.md")
+    git(mono, "commit", "-q", "-m", "rename café", when=1_690_000_000)
+    result = page_history(
+        "welcome.md", mono / "lectures", since=boundary, snapshot=snap
+    )
+    assert result["legacy"]["path"] == "lectures/café.md"
+    assert [e["message"] for e in result["entries"]] == ["rename café", "café draft"]

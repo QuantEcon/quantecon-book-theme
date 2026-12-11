@@ -240,12 +240,17 @@ def page_history(
 
 def _path_at_start(top, repo_path, since):
     """The page's path at the start of ``since..HEAD``: the old name if its
-    oldest commit in the range renamed it, else the name it has there."""
+    oldest commit in the range renamed it, else the name it has there.
+
+    ``-z`` keeps non-ASCII names as they are: without it git quotes them
+    (core.quotePath), and the quoted form would match no snapshot key.
+    """
     out = _git(
         [
             "log",
             "--follow",
             "--name-status",
+            "-z",
             "--format=%x1e",
             f"{since}..HEAD",
             "--",
@@ -255,12 +260,15 @@ def _path_at_start(top, repo_path, since):
     )
     if not out:
         return None
-    records = [r for r in out.split("\x1e") if r.strip()]
-    lines = [line for line in records[-1].splitlines() if line.strip()]
-    if not lines:
+    # Each commit's record is "\x1e", then its status and path(s), each
+    # ending in NUL: "R100\0old\0new\0" for a rename, "M\0path\0" otherwise.
+    records = [r for r in out.split("\x1e") if r.strip("\0\n")]
+    if not records:
         return None
-    fields = lines[-1].split("\t")
-    if fields[0].startswith("R") and len(fields) == 3:
+    fields = [f.strip("\n") for f in records[-1].split("\0") if f.strip("\n")]
+    if not fields:
+        return None
+    if fields[0][:1] in ("R", "C") and len(fields) >= 3:
         return fields[1]
     return fields[-1]
 
@@ -312,12 +320,13 @@ def make_snapshot(
     shallow = _git(["rev-parse", "--is-shallow-repository"], repo_dir)
     if shallow is not None and shallow.strip() == "true":
         raise ValueError(f"{repo_dir} is a shallow clone, so its history is incomplete")
-    listing = _git(["ls-tree", "-r", "--name-only", pin], repo_dir)
+    # -z: non-ASCII names as they are, not quoted (core.quotePath).
+    listing = _git(["ls-tree", "-r", "-z", "--name-only", pin], repo_dir)
     if listing is None:
         raise ValueError(f"cannot list the files at {pin} in {repo_dir}")
     full_pin = (_git(["rev-parse", f"{pin}^{{commit}}"], repo_dir) or "").strip()
     paths = {}
-    for path in listing.splitlines():
+    for path in filter(None, listing.split("\0")):
         if not any(fnmatch.fnmatchcase(path, p) for p in patterns):
             continue
         history = git_history(
