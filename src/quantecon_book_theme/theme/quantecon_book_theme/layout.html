@@ -317,7 +317,7 @@ body.dark-theme .toctree-wrapper .caption-text {
                     <!-- Changelog dropdown content -->
                     {%- if has_git_info and changelog_entries %}
                     <div class="qe-page__header-changelog" id="changelog-content" aria-hidden="true">
-                        <h4>Changelog {% if theme_repository_url and theme_source_file %}(<a href="{{ theme_repository_url }}/commits/main/{{ theme_source_file }}">full history</a>{% if history_legacy %}; <a href="{{ history_legacy.repository_url }}/commits/{{ history_legacy.pin }}/{{ history_legacy.path }}">earlier history</a>{% endif %}){% endif %}</h4>
+                        <h4>Changelog {% if theme_repository_url and theme_source_file %}(<a href="{{ theme_repository_url }}/commits/main/{{ theme_source_file }}">{% if history_legacy and history_legacy.name %}{{ history_legacy.build_name|e }}{% else %}full history{% endif %}</a>{% if history_legacy %}; <a href="{{ history_legacy.repository_url }}/commits/{{ history_legacy.pin }}/{{ history_legacy.path }}">{% if history_legacy.name %}earlier in {{ history_legacy.name|e }}{% else %}earlier history{% endif %}</a>{% endif %}){% endif %}</h4>
                         <ul class="changelog-list">
                             {% for entry in changelog_entries %}
                             <li class="changelog-entry{% if entry.origin == 'legacy' %} changelog-entry--earlier{% endif %}">

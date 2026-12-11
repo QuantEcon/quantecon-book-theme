@@ -21,6 +21,8 @@ When available, the theme displays:
 - **Changelog dropdown** — interactive button showing the last 10 commits affecting the file
 - **Clickable commit hashes** — each links directly to the GitHub commit page
 - **Full history link** — links to the complete commit history on GitHub
+  (named after the repository when the page also has history from a
+  snapshot; see "History from two repositories")
 
 ## Configuration
 
@@ -74,7 +76,7 @@ changed" is the date of the first entry. Three options, all off by default:
 | Option | Value | Effect |
 |---|---|---|
 | `history_since` | A commit in the build repository (a full SHA) | Lists only the page's commits after it, leaving out the copies made there before the move. With a snapshot, it applies only to the pages the snapshot has an entry for (see below). |
-| `history_snapshot` | The path of a snapshot of the earlier repository's history (relative to the configuration directory, which for a Jupyter Book is the book's folder, unless absolute) | Adds the earlier repository's commits for the page, each linked to that repository, and an "earlier history" link to them. |
+| `history_snapshot` | The path of a snapshot of the earlier repository's history (relative to the configuration directory, which for a Jupyter Book is the book's folder, unless absolute) | Adds the earlier repository's commits for the page, each linked to that repository, and a link to them in the changelog's header named after that repository ("earlier in lecture-dp"). The header's other link is then named after the build repository ("QuantEcon/lectures") rather than "full history". |
 | `history_path_map` | A mapping from a page's source path (relative to the source directory, with its suffix) to a path from the build repository's top level | Follows the mapped path for a page the build copies into place, which has no history at its built path. The full-history link follows it too. |
 
 ```python

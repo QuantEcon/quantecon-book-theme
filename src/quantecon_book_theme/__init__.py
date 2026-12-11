@@ -5,6 +5,7 @@ import json
 import os
 import hashlib
 from functools import lru_cache
+from urllib.parse import urlparse
 import subprocess
 from datetime import datetime, timedelta, timezone
 
@@ -691,7 +692,9 @@ def add_to_context(app, pagename, templatename, context, doctree):
             changelog = history["entries"]
             for entry in changelog:
                 entry["relative_time"] = get_relative_time(entry["date"])
-            context["history_legacy"] = history["legacy"]
+            context["history_legacy"] = _with_repository_names(
+                history["legacy"], config_theme.get("repository_url")
+            )
             mapped_source = history_path_map.get(str(source_file).replace("\\", "/"))
         else:
             last_modified = get_git_last_modified(source_file, source_dir)
@@ -779,6 +782,33 @@ def _changelog_max_entries(config_theme):
     if value is None or (isinstance(value, str) and not value.strip()):
         return 10
     return int(value)
+
+
+def _repository_name(url, owner=True):
+    """A repository's name from its URL (``https://github.com/OWNER/NAME``,
+    the first two parts of its path): ``OWNER/NAME``, or ``NAME`` alone when
+    ``owner`` is false. None if the URL has no owner and name."""
+    parts = [p for p in urlparse(str(url or "")).path.split("/") if p]
+    if len(parts) < 2:
+        return None
+    owner_name, name = parts[0], parts[1].removesuffix(".git")
+    if not name:
+        return None
+    return f"{owner_name}/{name}" if owner else name
+
+
+def _with_repository_names(legacy, repository_url):
+    """The page's earlier-history record with the names its two changelog
+    links show: the build repository as ``OWNER/NAME`` and the earlier one as
+    ``NAME``. Either missing, it is returned unchanged, and the links keep
+    "full history" and "earlier history"."""
+    if not legacy:
+        return legacy
+    build_name = _repository_name(repository_url)
+    name = _repository_name(legacy.get("repository_url"), owner=False)
+    if not (build_name and name):
+        return legacy
+    return {**legacy, "build_name": build_name, "name": name}
 
 
 def _history_options(config_theme):

@@ -431,7 +431,11 @@ def test_a_strict_build_shows_both_histories(series, tmp_path):
     assert links[0].startswith("https://github.com/O/mono/commit/")
     assert links[1].startswith("https://github.com/O/series/commit/")
     assert "changelog-entry--earlier" in entries[1]["class"]
-    earlier = html.find("a", string="earlier history")
+    # The two links are named after their repositories (0.23.1).
+    assert html.find("a", string="O/mono")["href"] == (
+        "https://github.com/O/mono/commits/main/lectures/page1.md"
+    )
+    earlier = html.find("a", string="earlier in series")
     assert earlier["href"] == (
         "https://github.com/O/series/commits/" + pin + "/lectures/page1.md"
     )
@@ -577,6 +581,37 @@ def test_the_pages_the_snapshot_does_not_cover_are_named(series, borrowed, tmp_p
         path_map={"home.md": "sites/prog/home.md"},
     )
     assert pages == ["borrowed.md", "home.md"]
+
+
+@pytest.mark.parametrize(
+    "url, owner, expected",
+    [
+        ("https://github.com/QuantEcon/lectures", True, "QuantEcon/lectures"),
+        ("https://github.com/QuantEcon/lecture-dp/", False, "lecture-dp"),
+        ("https://github.com/QuantEcon/lecture-dp.git", False, "lecture-dp"),
+        ("https://github.com/QuantEcon/lectures/tree/main", True, "QuantEcon/lectures"),
+        ("https://github.com/QuantEcon", True, None),
+        ("", True, None),
+        (None, False, None),
+    ],
+)
+def test_repository_names_for_the_changelog_links(url, owner, expected):
+    from quantecon_book_theme import _repository_name
+
+    assert _repository_name(url, owner=owner) == expected
+
+
+def test_the_links_keep_their_old_names_without_both_repository_names():
+    from quantecon_book_theme import _with_repository_names
+
+    legacy = {"repository_url": "https://github.com/O/series", "pin": "p", "path": "x"}
+    assert "name" not in _with_repository_names(legacy, "")
+    assert "name" not in _with_repository_names(
+        {**legacy, "repository_url": None}, "https://github.com/O/mono"
+    )
+    named = _with_repository_names(legacy, "https://github.com/O/mono/")
+    assert (named["build_name"], named["name"]) == ("O/mono", "series")
+    assert _with_repository_names(None, "https://github.com/O/mono") is None
 
 
 def test_the_generator_stops_when_git_cannot_read_a_history(series, monkeypatch):
