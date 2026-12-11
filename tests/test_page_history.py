@@ -288,6 +288,9 @@ def test_settings_that_would_hide_history_are_reported(series, monorepo, tmp_pat
     assert check_settings(mono / "lectures", since=boundary, snapshot=snap) == []
     problems = check_settings(mono / "lectures", since="0" * 40)
     assert any("history_since" in p for p in problems)
+    assert not any("snapshot covers" in p for p in problems)
+    problems = check_settings(mono / "lectures", since="0" * 40, snapshot=snap)
+    assert any("left out of the pages the snapshot covers" in p for p in problems)
     problems = check_settings(mono / "lectures", snapshot=tmp_path / "missing.json")
     assert any("cannot be read" in p for p in problems)
     problems = check_settings(mono / "lectures", snapshot=snap, max_entries=80)
@@ -591,6 +594,8 @@ def test_the_pages_the_snapshot_does_not_cover_are_named(series, borrowed, tmp_p
         ("https://github.com/QuantEcon/lecture-dp.git", False, "lecture-dp"),
         ("https://github.com/QuantEcon/lectures/tree/main", True, "QuantEcon/lectures"),
         ("https://github.com/QuantEcon", True, None),
+        ("github.com/QuantEcon/lectures", True, None),
+        ("git@github.com:QuantEcon/lectures.git", True, None),
         ("", True, None),
         (None, False, None),
     ],

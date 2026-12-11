@@ -787,8 +787,12 @@ def _changelog_max_entries(config_theme):
 def _repository_name(url, owner=True):
     """A repository's name from its URL (``https://github.com/OWNER/NAME``,
     the first two parts of its path): ``OWNER/NAME``, or ``NAME`` alone when
-    ``owner`` is false. None if the URL has no owner and name."""
-    parts = [p for p in urlparse(str(url or "")).path.split("/") if p]
+    ``owner`` is false. None if it is not an http(s) URL with an owner and
+    name, so another form (an SSH address, say) keeps the old link names."""
+    parsed = urlparse(str(url or ""))
+    if parsed.scheme not in ("http", "https"):
+        return None
+    parts = [p for p in parsed.path.split("/") if p]
     if len(parts) < 2:
         return None
     owner_name, name = parts[0], parts[1].removesuffix(".git")
