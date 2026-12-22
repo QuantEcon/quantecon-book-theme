@@ -111,9 +111,11 @@ the right-hand "On this page" pane (.qe-page__toc) is not shown.
     display: none;
   }
 
-  // With its label where the toolbar has room for one. Below $xl an open
-  // search field needs that room. (:where() keeps the two rules' weight equal.)
-  @media (min-width: breakpoints.$lg) {
+  // With its label where the toolbar has room for one: every icon and the label
+  // need 701px, or 714px at the larger font size, before a scrollbar. Below $xl
+  // an open search field needs that room. (:where() keeps the two rules' weight
+  // equal.)
+  @media (min-width: 740px) {
     :where(.qe-toolbar__inner:not(:has(.search-open))) & .on-this-page__toggle {
       @include labelled;
     }
@@ -158,6 +160,15 @@ the right-hand "On this page" pane (.qe-page__toc) is not shown.
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
   font-size: 16px;
 
+  // The toolbar's font size buttons, at the steps _base.scss gives the page
+  html.font-plus & {
+    font-size: calc(16px * 1.2);
+  }
+
+  html.font-minus & {
+    font-size: calc(16px * 0.9);
+  }
+
   @media (max-width: breakpoints.$sm) {
     left: 12px;
     right: 12px;
@@ -194,7 +205,7 @@ the right-hand "On this page" pane (.qe-page__toc) is not shown.
     padding: 7px 12px;
     border-radius: 4px;
     color: colors.$body;
-    line-height: 20px;
+    line-height: max(20px, 1.25em);
 
     @media (max-width: breakpoints.$sm) {
       padding-block: 12px;
@@ -216,6 +227,14 @@ the right-hand "On this page" pane (.qe-page__toc) is not shown.
       outline-offset: -2px;
       box-shadow: none;
     }
+  }
+}
+
+// The label needs the icons' closer spacing for longer than _toolbar.scss keeps
+// it: at the wider spacing the row is 836px, or 849px at the larger font size.
+@media (max-width: 879px) {
+  .qe-toolbar__inner:where(:has(.btn__on-this-page:not([hidden]))) > ul > li {
+    margin: 0 5px;
   }
 }
 

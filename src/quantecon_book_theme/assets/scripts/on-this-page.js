@@ -66,8 +66,8 @@ export function initOnThisPage() {
     },
     true,
   );
-  item.addEventListener("focusout", (event) => {
-    if (event.relatedTarget && !item.contains(event.relatedTarget)) {
+  document.addEventListener("focusin", (event) => {
+    if (!item.contains(event.target)) {
       close();
     }
   });

@@ -430,7 +430,8 @@ test.describe("On this page", () => {
 
     test("keeps the toolbar to one row", async ({ page }) => {
       const widths = [
-        1350, 1200, 1199, 1100, 992, 991, 769, 768, 577, 576, 401, 400, 390, 360,
+        1350, 1200, 1199, 1100, 992, 991, 880, 879, 769, 768, 740, 739, 577, 576,
+        401, 400, 390, 360,
       ];
       const label = page.locator(".on-this-page__label");
       await open(page, SECTIONS, 1350);
@@ -441,7 +442,7 @@ test.describe("On this page", () => {
         await expect
           .poll(() => rowFaults(page), { message: `${width}px` })
           .toEqual([]);
-        await expect(label).toBeVisible({ visible: width >= 992 });
+        await expect(label).toBeVisible({ visible: width >= 740 });
       }
 
       // With the search field open; phones have no search button
@@ -458,6 +459,25 @@ test.describe("On this page", () => {
         await expect
           .poll(async () => (await box(field)).width)
           .toBeGreaterThan(120);
+      }
+    });
+
+    test("marks the current section in the pane", async ({ page }) => {
+      await open(page, SECTIONS, 1440);
+      const current = pane(page).locator("[aria-current]");
+      for (const [id, name] of [
+        ["section-a4", "Section A4"],
+        ["section-a20", "Section A20"],
+      ]) {
+        await page.locator(`#${id}`).evaluate((el) =>
+          window.scrollTo({
+            top: el.getBoundingClientRect().top + window.scrollY - 90,
+            behavior: "instant",
+          })
+        );
+        await expect(current).toHaveText(name);
+        await expect(current).toBeVisible();
+        await expect(current).toHaveClass(/active/);
       }
     });
 
@@ -492,6 +512,38 @@ test.describe("On this page", () => {
       ]);
     });
 
+    test("opens with the current section in view", async ({ page }) => {
+      await open(page, `${SECTIONS}#section-a30`, 1100, 500);
+      await button(page).click();
+      const current = menu(page).locator("[aria-current]");
+      await expect(current).toHaveText("Section A30");
+      expect(await menu(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      const panel = await box(menu(page));
+      const entry = await box(current);
+      expect(entry.y).toBeGreaterThanOrEqual(panel.y);
+      expect(entry.y + entry.height).toBeLessThanOrEqual(panel.y + panel.height);
+    });
+
+    test("closes when the focus moves out of it", async ({ page }) => {
+      await open(page, SECTIONS, 1100);
+
+      // Back from the button, to the logo
+      await button(page).click();
+      await expect(menu(page)).toBeVisible();
+      await page.keyboard.press("Shift+Tab");
+      await expect(menu(page)).toBeHidden();
+      await expect(button(page)).toHaveAttribute("aria-expanded", "false");
+
+      // On from the last entry. Nothing after it takes the focus here, so the
+      // first Tab leaves the page and the second comes back in at the top.
+      await button(page).click();
+      await menu(page).locator("a:visible").last().focus();
+      await expect(menu(page)).toBeVisible();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await expect(menu(page)).toBeHidden();
+    });
+
     test("closes on Escape, on a click elsewhere and when the pane is back", async ({
       page,
     }) => {
@@ -519,6 +571,8 @@ test.describe("On this page", () => {
       await expect(menu(page)).toBeVisible();
       await page.setViewportSize({ width: 1400, height: 800 });
       await expect(button(page)).toBeHidden();
+      // Narrowing before the page has seen this width would skip it
+      await expect(button(page)).toHaveAttribute("aria-expanded", "false");
       await page.setViewportSize({ width: 1100, height: 800 });
       await expect(button(page)).toBeVisible();
       await expect(menu(page)).toBeHidden();
@@ -548,6 +602,21 @@ test.describe("On this page", () => {
         .toBeLessThanOrEqual(577);
     });
 
+    test("follows the toolbar's font size buttons", async ({ page }) => {
+      await open(page, SECTIONS, 1100);
+      const entry = menu(page).locator("a").first();
+      const label = page.locator(".on-this-page__label");
+      await expect(entry).toHaveCSS("font-size", "16px");
+      await page.locator(".btn__plus").click();
+      await expect(entry).toHaveCSS("font-size", "19.2px");
+      await expect(label).toHaveCSS("font-size", "16px");
+      await page.locator(".btn__minus").click();
+      await expect(entry).toHaveCSS("font-size", "16px");
+      await page.locator(".btn__minus").click();
+      await expect(entry).toHaveCSS("font-size", "14.4px");
+      await expect(label).toHaveCSS("font-size", "16px");
+    });
+
     test("mirrors in RTL", async ({ page }) => {
       await open(page, SECTIONS, 1100);
       await page.evaluate(() => (document.body.dir = "rtl"));
@@ -559,7 +628,7 @@ test.describe("On this page", () => {
     });
 
     test("names itself in a tooltip where it has no label", async ({ page }) => {
-      await open(page, SECTIONS, 900);
+      await open(page, SECTIONS, 700);
       await expect(button(page)).toHaveAccessibleName("On this page");
       const tooltip = page.getByRole("tooltip");
       await button(page).hover();
