@@ -178,6 +178,10 @@ the right-hand "On this page" pane (.qe-page__toc) is not shown.
     }
   }
 
+  li {
+    margin: 0;
+  }
+
   &[data-autoexpand="true"] li {
     &.expanded > ul,
     &.active > ul {
