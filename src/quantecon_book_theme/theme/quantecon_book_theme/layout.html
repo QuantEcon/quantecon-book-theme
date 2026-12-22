@@ -401,6 +401,20 @@ body.dark-theme .toctree-wrapper .caption-text {
                     {%- if theme_quantecon_project %}
                     <li class="btn__qelogo"><a href="{{theme_header_organisation_url}}" title="{{html_title}}"><span class="show-for-sr">{{ theme_header_organisation}}</span></a></li>
                     {%- endif %}
+                    {#- The page's sections again, for the widths at which .qe-page__toc is not
+                        shown. `hidden` until on-this-page.js has set the button up. #}
+                    {%- if page_toc | length >= 1 %}
+                    <li class="btn__on-this-page" hidden>
+                        <button type="button" class="on-this-page__toggle" aria-label="On this page" aria-expanded="false" aria-controls="qe-on-this-page-menu">
+                            <i data-feather="list" aria-hidden="true"></i>
+                            <span class="on-this-page__label">On this page</span>
+                            <i data-feather="chevron-down" class="on-this-page__chevron" aria-hidden="true"></i>
+                        </button>
+                        <nav class="on-this-page__menu" id="qe-on-this-page-menu" aria-label="On this page" data-autoexpand="{% if is_sticky and is_autoexpand %}true{% else %}false{% endif %}">
+                            {{ page_toc }}
+                        </nav>
+                    </li>
+                    {%- endif %}
                 </ul>
 
                 <ul class="qe-toolbar__links">
@@ -415,7 +429,7 @@ body.dark-theme .toctree-wrapper .caption-text {
                     <li data-tippy-content="Decrease font size" class="btn__minus"><i data-feather="minus-circle"></i></li>
                     <li data-tippy-content="Toggle dark mode" class="btn__contrast"><i data-feather="sunset"></i></li>
                     {%- if notebook_path %}
-                    <li data-tippy-content="Download Notebook"><a href="{{ notebook_path }}" download><i data-feather="download-cloud"></i></a></li>
+                    <li data-tippy-content="Download Notebook" class="btn__download-notebook"><a href="{{ notebook_path }}" download><i data-feather="download-cloud"></i></a></li>
                     {%- endif %}
                     {%- if theme_nb_repository_url %}
                     <li class="settings-button" id="settingsButton"><div data-tippy-content="Launch Notebook"><i data-feather="play-circle"></i></div></li>

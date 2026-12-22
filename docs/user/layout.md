@@ -7,6 +7,24 @@ Control page structure, navigation, and content layout.
 :depth: 2
 ```
 
+## On This Page
+
+The page's sections are listed in the "On this page" pane on the right, where
+the window has room for it: from 1351px wide, or from 1500px while the left
+sidebar is open.
+
+In narrower windows, and on phones, a button in the toolbar opens the same list
+as a menu. It is labelled "On this page" from 992px wide and is an icon below
+that. The menu closes when a section is chosen, on `Esc`, and on a click
+elsewhere.
+
+The pane and the button are never shown together, and a page without sections
+has neither. On phones the button takes the place of Download Notebook in the
+toolbar.
+
+There is nothing to configure: the menu shows subsections as the pane does, so
+it follows the [sticky table of contents](configuration.md) options.
+
 ## Sidebars
 
 There are two kinds of sidebar-like content in `quantecon-book-theme`:

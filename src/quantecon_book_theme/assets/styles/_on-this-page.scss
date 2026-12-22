@@ -1,0 +1,275 @@
+/*
+-----------------------------------
+ON THIS PAGE BUTTON
+Toolbar button that opens the page's sections as a menu, at the widths where
+the right-hand "On this page" pane (.qe-page__toc) is not shown.
+-----------------------------------
+*/
+
+@use "breakpoints";
+@use "colors";
+
+// The widths at which the pane has no room beside the page. The pane and the
+// button both switch on this one mixin, so there is always exactly one of them.
+@mixin without-pane {
+  @media (max-width: 1350px) {
+    @content;
+  }
+
+  // In this range an open sidebar pushes the page right (see .qe-main in
+  // _page.scss), which would leave most of the pane outside the window.
+  @media (max-width: 1499px) {
+    &:has(.qe-sidebar:not(.inactive)) {
+      @content;
+    }
+  }
+}
+
+.btn__on-this-page {
+  display: none;
+}
+
+.qe-wrapper {
+  @include without-pane {
+    .qe-page__toc {
+      display: none;
+    }
+
+    .btn__on-this-page {
+      display: block;
+    }
+  }
+}
+
+// The toolbar fades and scales its items; this one holds the menu too, so the
+// button carries those effects instead.
+.qe-toolbar__inner > ul > li.btn__on-this-page {
+  opacity: 1;
+  transform: none;
+  cursor: auto;
+}
+
+@mixin labelled {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #8a8a8a;
+  background-color: #fff;
+  opacity: 1;
+
+  &:hover {
+    border-color: colors.$body;
+    transform: none;
+  }
+
+  .on-this-page__label,
+  .on-this-page__chevron {
+    display: block;
+  }
+
+  svg.feather {
+    width: 17px;
+    height: 17px;
+  }
+
+  body.dark-theme & {
+    border-color: var(--qe-dark-text-muted);
+    background-color: var(--qe-dark-bg);
+  }
+}
+
+.btn__on-this-page {
+  // Icon only by default, bare like its neighbours.
+  .on-this-page__toggle {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    opacity: 0.8;
+    transition: all 0.2s ease-in-out;
+
+    &:hover {
+      opacity: 1;
+      transform: scale(1.1);
+    }
+
+    &:focus-visible {
+      outline: 2px solid colors.$primary;
+      outline-offset: 2px;
+    }
+  }
+
+  .on-this-page__label,
+  .on-this-page__chevron {
+    display: none;
+  }
+
+  // With its label where the toolbar has room for one. Below $xl an open
+  // search field needs that room. (:where() keeps the two rules' weight equal.)
+  @media (min-width: breakpoints.$lg) {
+    :where(.qe-toolbar__inner:not(:has(.search-open))) & .on-this-page__toggle {
+      @include labelled;
+    }
+  }
+
+  @media (min-width: breakpoints.$xl) {
+    .on-this-page__toggle {
+      @include labelled;
+    }
+  }
+
+  .on-this-page__toggle[aria-expanded="true"] {
+    border-color: colors.$primary;
+    color: colors.$primary;
+    opacity: 1;
+
+    + .on-this-page__menu {
+      display: block;
+    }
+  }
+
+  @media print {
+    display: none !important;
+  }
+}
+
+.on-this-page__menu {
+  display: none;
+  // No left/right: the menu starts where the button does, in LTR and RTL.
+  position: fixed;
+  top: 56px;
+  z-index: 100;
+  width: 380px;
+  max-height: calc(100vh - 68px);
+  max-height: calc(100dvh - 68px);
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background-color: #fff;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-size: 16px;
+
+  @media (max-width: breakpoints.$sm) {
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+
+  ul {
+    display: block;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    // Subsections show as they do in the pane: only those of the current
+    // section, and none when `contents_autoexpand` is off.
+    ul {
+      display: none;
+      padding-inline-start: 1rem;
+    }
+  }
+
+  &[data-autoexpand="true"] li {
+    &.expanded > ul,
+    &.active > ul {
+      display: block;
+    }
+  }
+
+  .toc-entry a.nav-link {
+    margin: 0;
+    padding: 7px 12px;
+    border-radius: 4px;
+    color: colors.$body;
+    line-height: 20px;
+
+    @media (max-width: breakpoints.$sm) {
+      padding-block: 12px;
+    }
+
+    &:hover {
+      background-color: #f0f0f0;
+      text-decoration: none;
+    }
+
+    &.active {
+      box-shadow: none;
+      color: colors.$primary;
+      font-weight: bold;
+    }
+
+    &:focus-visible {
+      outline: 2px solid colors.$primary;
+      outline-offset: -2px;
+      box-shadow: none;
+    }
+  }
+}
+
+// On phones the button takes the place of Download Notebook, and of the gap
+// after the dark mode icon, so that the icons keep to one row from 360px.
+@media (max-width: breakpoints.$sm) {
+  .qe-toolbar__inner:has(.btn__on-this-page:not([hidden])) > ul > li {
+    &.btn__download-notebook {
+      display: none;
+    }
+
+    &.btn__contrast {
+      margin-right: 5px;
+    }
+  }
+}
+
+// A site with a language switcher has one icon more.
+@media (max-width: 400px) {
+  .qe-toolbar__inner:has(.btn__on-this-page:not([hidden])):has(.btn__language) > ul > li {
+    margin: 0 3px;
+  }
+}
+
+// Dark theme support
+body.dark-theme {
+  .btn__on-this-page {
+    .on-this-page__toggle {
+      &:focus-visible {
+        outline-color: var(--qe-dark-link);
+      }
+
+      &[aria-expanded="true"] {
+        border-color: var(--qe-dark-link);
+        color: var(--qe-dark-link);
+      }
+    }
+  }
+
+  .on-this-page__menu {
+    background-color: var(--qe-dark-surface);
+    border-color: var(--qe-dark-border);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+
+    .toc-entry a.nav-link {
+      color: var(--qe-dark-text);
+
+      &:hover {
+        background-color: var(--qe-dark-border);
+      }
+
+      &.active {
+        color: var(--qe-dark-link);
+      }
+
+      &:focus-visible {
+        outline-color: var(--qe-dark-link);
+      }
+    }
+  }
+}

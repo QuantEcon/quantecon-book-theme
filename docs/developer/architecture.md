@@ -58,6 +58,8 @@ ES6 modules organized by feature, compiled by webpack into a single bundle:
 | `popups.js` | Tooltips and launcher settings | `initPopups`, `initLauncherSettings` |
 | `page-header.js` | Page header and changelog | `initPageHeader`, `initChangelog` |
 | `stderr-warnings.js` | Collapsible stderr output | `initStderrWarnings` |
+| `scrollspy.js` | Current section in the "On this page" pane and menu | `initScrollSpy` |
+| `on-this-page.js` | Toolbar button and menu for the page's sections | `initOnThisPage` |
 
 ### `/assets/styles/` — SCSS Modules
 
@@ -71,6 +73,7 @@ Compiled by webpack into a single CSS file. Entry point is `index.scss` using
 | `_toolbar.scss` | Top navigation bar |
 | `_sidebar.scss` | Left sidebar navigation |
 | `_page.scss` | Main content area layout |
+| `_on-this-page.scss` | "On this page" toolbar button and menu, and the widths at which it replaces the pane |
 | `_content.scss` | Content typography and spacing |
 | `_admonitions.scss` | Note/warning/tip boxes |
 | `_footnotes.scss` | Footnote styling |
@@ -97,6 +100,7 @@ Uses `pytest` with `beautifulsoup` to validate generated HTML:
 - `conftest.py` — shared fixtures for directory paths
 - `test_build.py` — HTML build and regression tests
 - `test_module_structure.py` — modular SCSS/JS organization tests
+- `test_on_this_page.py` — the "On this page" toolbar button and menu
 - `test_rtl_functionality.py` — RTL language support tests
 - `test_custom_colors.py` — color scheme tests
 

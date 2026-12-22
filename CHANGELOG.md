@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **An "On this page" button in the toolbar where the right-hand pane is not shown** (#495) — in windows up to 1350px wide the "On this page" pane is hidden, and nothing on the page said that it had a list of sections. A button after the logo now opens the same list as a menu, with the current section marked as in the pane. It shows exactly when the pane does not, and not at all on a page without sections. It has its label from 992px wide and is an icon with a tooltip below that. The menu closes when a section is chosen, on Escape (the focus goes back to the button), on a click elsewhere, and when the window becomes wide enough for the pane. On phones the button takes the place of Download Notebook, which stays on pages without sections.
+
+### Changed
+- **The "On this page" pane gives way to the button while the left sidebar is open in windows up to 1499px wide** (#495) — the open sidebar pushes the page to the right, which left most of the pane outside the window. The "Top" button at the foot of the pane goes with it, as it already does up to 1350px.
+
+### Fixed
+- **The "On this page" pane is no longer cut off at the window's edge between 1351px and 1407px** (#495) — it lost up to 28px on its right, 21px of it on a 1366px laptop. It now moves closer to the page at those widths.
+- **Opening the toolbar's search field no longer wraps the toolbar onto a second row** (#495) — the field narrows to the room there is, and below 992px the font size and fullscreen icons make way while it is open.
+
 ## [0.23.1] - 2026-12-11
 
 ### Changed

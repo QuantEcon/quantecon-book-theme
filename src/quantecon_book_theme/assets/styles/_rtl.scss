@@ -23,7 +23,7 @@ RTL (Right-to-Left) Script Support
     &__toc {
       // Move TOC to the left side for RTL
       right: auto;
-      left: calc(-200px - 3rem);
+      left: var(--qe-page-toc-offset);
     }
 
     &__header {
