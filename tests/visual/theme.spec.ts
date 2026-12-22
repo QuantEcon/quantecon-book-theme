@@ -298,6 +298,12 @@ test.describe("On this page", () => {
     return (await locator.boundingBox())!;
   }
 
+  // The distance from one entry of the menu to the next
+  async function rowHeight(page: Page) {
+    const links = menu(page).locator("a:visible");
+    return (await box(links.nth(1))).y - (await box(links.nth(0))).y;
+  }
+
   // The fixtures site has no notebooks, repository or translations, so its
   // toolbar is shorter than a lecture site's: add the icons it lacks.
   async function fillToolbar(page: Page) {
@@ -525,6 +531,7 @@ test.describe("On this page", () => {
       const panel = await box(menu(page));
       expect(panel.x).toBeCloseTo(start, 0);
       expect(panel.width).toBe(380);
+      expect(await rowHeight(page)).toBe(34);
       expect(panel.y).toBeGreaterThan(51);
       expect(panel.y + panel.height).toBeLessThanOrEqual(500);
       expect(
@@ -602,7 +609,7 @@ test.describe("On this page", () => {
     const panel = await box(menu(page));
     expect(panel.x).toBe(12);
     expect(panel.width).toBe(width - 24);
-    expect((await box(menu(page).getByRole("link").first())).height).toBe(44);
+    expect(await rowHeight(page)).toBe(44);
 
     await page.goto(NO_SECTIONS);
     await waitForReady(page);
