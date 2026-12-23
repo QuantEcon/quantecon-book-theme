@@ -234,10 +234,6 @@ body.dark-theme {
   .qe-sidebar {
     background-color: var(--qe-dark-surface);
     border-right-color: var(--qe-dark-border);
-
-    @media (max-width: 1340px) {
-      box-shadow: 10px 10px 5px 9999px rgba(0, 0, 0, 0.6);
-    }
   }
 
   .qe-sidebar__nav ul > li > a {
