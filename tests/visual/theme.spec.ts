@@ -153,6 +153,34 @@ test.describe("Theme Features", () => {
     }
   });
 
+  // A shadow spread over the window dims or fades the whole page (#497).
+  for (const [name, dark, rtl] of [
+    ["dark mode", true, false],
+    ["RTL", false, true],
+    ["dark mode in RTL", true, true],
+  ] as const) {
+    test(`sidebar casts no shadow on the page - ${name}`, async ({ page }) => {
+      await page.goto("/synthetic/typography.html");
+      await waitForReady(page);
+      await page.evaluate(
+        ([dark, rtl]) => {
+          document.body.classList.toggle("dark-theme", dark);
+          if (rtl) document.body.dir = "rtl";
+        },
+        [dark, rtl]
+      );
+
+      const sidebar = page.locator(".qe-sidebar");
+      for (const closed of [true, false]) {
+        await sidebar.evaluate(
+          (element, closed) => element.classList.toggle("inactive", closed),
+          closed
+        );
+        await expect(sidebar).toHaveCSS("box-shadow", "none");
+      }
+    });
+  }
+
   test("code block styling", async ({ page }) => {
     await page.goto("/synthetic/code-blocks.html");
     await waitForReady(page);
