@@ -23,6 +23,7 @@ class TestSCSSModuleStructure:
         "_margin.scss",
         "_modals.scss",
         "_normalize.scss",
+        "_on-this-page.scss",
         "_page.scss",
         "_quantecon-defaults.scss",
         "_rtl.scss",
@@ -52,6 +53,7 @@ class TestSCSSModuleStructure:
             "toolbar",
             "sidebar",
             "page",
+            "on-this-page",
             "content",
             "admonitions",
             "footnotes",
@@ -87,6 +89,7 @@ class TestJavaScriptModuleStructure:
         "code-blocks.js",
         "index.js",
         "navigation.js",
+        "on-this-page.js",
         "page-header.js",
         "popups.js",
         "search.js",
@@ -114,6 +117,7 @@ class TestJavaScriptModuleStructure:
             "popups.js",
             "page-header.js",
             "stderr-warnings.js",
+            "on-this-page.js",
         ]
 
         for module in expected_imports:
@@ -130,6 +134,7 @@ class TestJavaScriptModuleStructure:
             "popups.js": ["initPopups", "initLauncherSettings"],
             "page-header.js": ["initPageHeader", "initChangelog"],
             "stderr-warnings.js": ["initStderrWarnings"],
+            "on-this-page.js": ["initOnThisPage"],
         }
 
         for module, exports in modules_to_check.items():

@@ -193,6 +193,7 @@ auto-expansion, enabled by default.
 - **Copy section link** — hover over a TOC entry to reveal a copy icon
 - **Back to top button** — appears after scrolling down 300px
 - **Auto-expand subsections** — subsections expand as you scroll
+- **Toolbar button in narrow windows** — opens the same list as a menu where there is no room for the TOC (see [Layout and Page Elements](layout.md))
 
 ### Disable sticky TOC
 

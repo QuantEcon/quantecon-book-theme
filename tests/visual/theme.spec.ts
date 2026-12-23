@@ -1,4 +1,4 @@
-import { test, expect, Page } from "@playwright/test";
+import { test, expect, Locator, Page } from "@playwright/test";
 
 /**
  * Visual regression tests for quantecon-book-theme.
@@ -270,4 +270,433 @@ test.describe("Definition Lists", () => {
       await expect(glossary).toHaveScreenshot("glossary.png");
     }
   });
+});
+
+// The right-hand "On this page" pane, and the toolbar button that opens the
+// same list where the pane is not shown (#495).
+test.describe("On this page", () => {
+  // A long list with subsections, and no math
+  const SECTIONS = "/synthetic/toc-deep-nesting.html";
+  const NO_SECTIONS = "/intro.html";
+
+  const pane = (page: Page) => page.locator(".qe-page__toc .inner");
+  const button = (page: Page) => page.locator(".on-this-page__toggle");
+  const menu = (page: Page) => page.locator(".on-this-page__menu");
+
+  async function open(page: Page, path: string, width: number, height = 800) {
+    await page.setViewportSize({ width, height });
+    await page.goto(path);
+    await waitForReady(page);
+  }
+
+  async function openSidebar(page: Page) {
+    await page.locator(".btn__sidebar").click();
+    await expect(page.locator(".qe-sidebar")).not.toHaveClass(/inactive/);
+  }
+
+  async function box(locator: Locator) {
+    return (await locator.boundingBox())!;
+  }
+
+  // The distance from one entry of the menu to the next
+  async function rowHeight(page: Page) {
+    const links = menu(page).locator("a:visible");
+    return (await box(links.nth(1))).y - (await box(links.nth(0))).y;
+  }
+
+  // The fixtures site has no notebooks, repository or translations, so its
+  // toolbar is shorter than a lecture site's: add the icons it lacks.
+  async function fillToolbar(page: Page) {
+    await page.evaluate(() => {
+      const links = document.querySelector(".qe-toolbar__links")!;
+      const icon = links.querySelector("li:last-child svg")!;
+      for (const name of [
+        "btn__download-notebook",
+        "settings-button",
+        "btn__view-source",
+        "btn__language",
+      ]) {
+        const item = document.createElement("li");
+        item.className = name;
+        item.append(icon.cloneNode(true));
+        links.append(item);
+      }
+    });
+  }
+
+  // What is wrong with the toolbar's row, if anything: an item outside the
+  // window, off the row's middle, or over the one before it.
+  function rowFaults(page: Page) {
+    return page.evaluate(() => {
+      const middle = 25;
+      const items = Array.from(
+        document.querySelectorAll(".qe-toolbar__inner > ul > li")
+      )
+        .map((li) => ({ name: li.className, box: li.getBoundingClientRect() }))
+        .filter(({ box }) => box.width > 0)
+        .sort((a, b) => a.box.left - b.box.left);
+      return items.flatMap(({ name, box }, i) => {
+        const faults = [];
+        if (box.left < 0 || box.right > window.innerWidth) {
+          faults.push(`${name || i} is outside the window`);
+        }
+        if (Math.abs((box.top + box.bottom) / 2 - middle) > 2) {
+          faults.push(`${name || i} is off the row`);
+        }
+        if (i > 0 && box.left < items[i - 1].box.right - 0.5) {
+          faults.push(`${name || i} is over ${items[i - 1].name || i - 1}`);
+        }
+        return faults;
+      });
+    });
+  }
+
+  test.describe("at every width", () => {
+    test.beforeEach(({}, testInfo) => {
+      test.skip(
+        testInfo.project.name === "mobile-chrome",
+        "sets its own window widths"
+      );
+    });
+
+    test("shows either the pane or the button", async ({ page }) => {
+      const expectPane = async (shown: boolean) => {
+        await expect(pane(page)).toBeVisible({ visible: shown });
+        await expect(button(page)).toBeVisible({ visible: !shown });
+      };
+
+      await open(page, SECTIONS, 1600);
+      for (const width of [1600, 1500, 1499, 1440, 1351, 1350, 768, 360]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expectPane(width > 1350);
+      }
+
+      // An open sidebar pushes the page right, so the pane needs more
+      await page.setViewportSize({ width: 1600, height: 800 });
+      await openSidebar(page);
+      for (const width of [1600, 1500, 1499, 1440, 1366, 1351, 1350]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expectPane(width >= 1500);
+      }
+    });
+
+    test("shows no button on a page without sections", async ({ page }) => {
+      await open(page, NO_SECTIONS, 1100);
+      await expect(button(page)).toHaveCount(0);
+    });
+
+    test("keeps the pane whole beside the page", async ({ page }) => {
+      await open(page, SECTIONS, 1440);
+      const content = page.locator(".qe-page");
+      // [window, the page's right edge, the pane's left edge]
+      for (const [width, pageEnd, paneStart] of [
+        [1351, 1125.5, 1142],
+        [1366, 1133, 1157],
+        [1440, 1170, 1224],
+      ]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect
+          .poll(async () => {
+            const { x, width } = await box(content);
+            return x + width;
+          })
+          .toBeCloseTo(pageEnd, 0);
+        const { x, width: paneWidth } = await box(pane(page));
+        expect(x).toBeCloseTo(paneStart, 0);
+        expect(paneWidth).toBe(200);
+        expect(x + paneWidth).toBeLessThanOrEqual(width);
+      }
+    });
+
+    test("has no room for the pane beside an open sidebar", async ({ page }) => {
+      await open(page, SECTIONS, 1440);
+      await openSidebar(page);
+      for (const [width, pageEnd] of [
+        [1366, 1283],
+        [1440, 1320],
+      ]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect
+          .poll(async () => {
+            const { x, width } = await box(page.locator(".qe-page"));
+            return x + width;
+          })
+          .toBeCloseTo(pageEnd, 0);
+        expect(pageEnd + 200).toBeGreaterThan(width);
+        await expect(pane(page)).toBeHidden();
+        await expect(button(page)).toBeVisible();
+      }
+    });
+
+    test("keeps the toolbar to one row", async ({ page }) => {
+      const widths = [
+        1350, 1200, 1199, 1100, 992, 991, 880, 879, 769, 768, 740, 739, 577, 576,
+        401, 400, 390, 360,
+      ];
+      const label = page.locator(".on-this-page__label");
+      await open(page, SECTIONS, 1350);
+      await fillToolbar(page);
+
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect
+          .poll(() => rowFaults(page), { message: `${width}px` })
+          .toEqual([]);
+        await expect(label).toBeVisible({ visible: width >= 740 });
+      }
+
+      // With the search field open; phones have no search button
+      await page.setViewportSize({ width: 1350, height: 800 });
+      await page.locator("#search-icon").click();
+      const field = page.locator("#search-input");
+      await field.fill("inflation");
+      for (const width of widths.filter((w) => w > 576)) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect
+          .poll(() => rowFaults(page), { message: `${width}px, searching` })
+          .toEqual([]);
+        await expect(label).toBeVisible({ visible: width >= 1200 });
+        await expect
+          .poll(async () => (await box(field)).width)
+          .toBeGreaterThan(120);
+      }
+    });
+
+    test("marks the current section in the pane", async ({ page }) => {
+      await open(page, SECTIONS, 1440);
+      const current = pane(page).locator("[aria-current]");
+      for (const [id, name] of [
+        ["section-a4", "Section A4"],
+        ["section-a20", "Section A20"],
+      ]) {
+        await page.locator(`#${id}`).evaluate((el) =>
+          window.scrollTo({
+            top: el.getBoundingClientRect().top + window.scrollY - 90,
+            behavior: "instant",
+          })
+        );
+        await expect(current).toHaveText(name);
+        await expect(current).toBeVisible();
+        await expect(current).toHaveClass(/active/);
+      }
+    });
+
+    test("goes to a section and closes", async ({ page }) => {
+      await open(page, SECTIONS, 1100);
+      await expect(button(page)).toHaveAttribute("aria-expanded", "false");
+      await expect(menu(page)).toBeHidden();
+
+      await button(page).click();
+      await expect(button(page)).toHaveAttribute("aria-expanded", "true");
+      await menu(page).getByRole("link", { name: "Section A4", exact: true }).click();
+      await expect(menu(page)).toBeHidden();
+      await expect(button(page)).toHaveAttribute("aria-expanded", "false");
+      await expect(page).toHaveURL(/#section-a4$/);
+
+      // Clear of the toolbar, and near the top of the window
+      const heading = page.locator("#section-a4 > h2");
+      await expect
+        .poll(async () => {
+          const { y } = await box(heading);
+          return y >= 51 && y < 150;
+        })
+        .toBe(true);
+
+      // Its entry is the current one, with its subsections and no others
+      await button(page).click();
+      const links = menu(page).getByRole("link");
+      await expect(menu(page).locator("[aria-current]")).toHaveText("Section A4");
+      await expect(links.filter({ hasText: /^Subsection/ })).toHaveText([
+        "Subsection A4.1",
+        "Subsection A4.2",
+      ]);
+    });
+
+    test("opens with the current section in view", async ({ page }) => {
+      await open(page, `${SECTIONS}#section-a30`, 1100, 500);
+      await button(page).click();
+      const current = menu(page).locator("[aria-current]");
+      await expect(current).toHaveText("Section A30");
+      expect(await menu(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      const panel = await box(menu(page));
+      const entry = await box(current);
+      expect(entry.y).toBeGreaterThanOrEqual(panel.y);
+      expect(entry.y + entry.height).toBeLessThanOrEqual(panel.y + panel.height);
+    });
+
+    test("closes when the focus moves out of it", async ({ page }) => {
+      await open(page, SECTIONS, 1100);
+
+      // Back from the button, to the logo
+      await button(page).click();
+      await expect(menu(page)).toBeVisible();
+      await page.keyboard.press("Shift+Tab");
+      await expect(menu(page)).toBeHidden();
+      await expect(button(page)).toHaveAttribute("aria-expanded", "false");
+
+      // On from the last entry. Nothing after it takes the focus here, so the
+      // first Tab leaves the page and the second comes back in at the top.
+      await button(page).click();
+      await menu(page).locator("a:visible").last().focus();
+      await expect(menu(page)).toBeVisible();
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      await expect(menu(page)).toBeHidden();
+    });
+
+    test("closes on Escape, on a click elsewhere and when the pane is back", async ({
+      page,
+    }) => {
+      await open(page, SECTIONS, 1100);
+
+      await button(page).click();
+      await page.keyboard.press("Tab");
+      await expect(menu(page).getByRole("link").first()).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(menu(page)).toBeHidden();
+      await expect(button(page)).toBeFocused();
+
+      await button(page).click();
+      await expect(menu(page)).toBeVisible();
+      await page.mouse.click(900, 600);
+      await expect(menu(page)).toBeHidden();
+
+      // Another toolbar button, whose clicks don't bubble
+      await button(page).click();
+      await expect(menu(page)).toBeVisible();
+      await page.locator(".btn__contrast").click();
+      await expect(menu(page)).toBeHidden();
+
+      await button(page).click();
+      await expect(menu(page)).toBeVisible();
+      await page.setViewportSize({ width: 1400, height: 800 });
+      await expect(button(page)).toBeHidden();
+      // Narrowing before the page has seen this width would skip it
+      await expect(button(page)).toHaveAttribute("aria-expanded", "false");
+      await page.setViewportSize({ width: 1100, height: 800 });
+      await expect(button(page)).toBeVisible();
+      await expect(menu(page)).toBeHidden();
+    });
+
+    test("fits the menu in the window", async ({ page }) => {
+      await open(page, SECTIONS, 1100, 500);
+      await button(page).click();
+      const start = (await box(button(page))).x;
+      const panel = await box(menu(page));
+      expect(panel.x).toBeCloseTo(start, 0);
+      expect(panel.width).toBe(380);
+      expect(await rowHeight(page)).toBe(34);
+      expect(panel.y).toBeGreaterThan(51);
+      expect(panel.y + panel.height).toBeLessThanOrEqual(500);
+      expect(
+        await menu(page).evaluate((el) => el.scrollHeight > el.clientHeight)
+      ).toBe(true);
+
+      // From the narrowest icon-only width with the menu at the button
+      await page.setViewportSize({ width: 577, height: 500 });
+      await expect
+        .poll(async () => {
+          const { x, width } = await box(menu(page));
+          return x + width;
+        })
+        .toBeLessThanOrEqual(577);
+    });
+
+    test("follows the toolbar's font size buttons", async ({ page }) => {
+      await open(page, SECTIONS, 1100);
+      const entry = menu(page).locator("a").first();
+      const label = page.locator(".on-this-page__label");
+      await expect(entry).toHaveCSS("font-size", "16px");
+      await page.locator(".btn__plus").click();
+      await expect(entry).toHaveCSS("font-size", "19.2px");
+      await expect(label).toHaveCSS("font-size", "16px");
+      await page.locator(".btn__minus").click();
+      await expect(entry).toHaveCSS("font-size", "16px");
+      await page.locator(".btn__minus").click();
+      await expect(entry).toHaveCSS("font-size", "14.4px");
+      await expect(label).toHaveCSS("font-size", "16px");
+    });
+
+    test("mirrors in RTL", async ({ page }) => {
+      await open(page, SECTIONS, 1100);
+      await page.evaluate(() => (document.body.dir = "rtl"));
+      await button(page).click();
+      const toggle = await box(button(page));
+      const panel = await box(menu(page));
+      expect(panel.x + panel.width).toBeCloseTo(toggle.x + toggle.width, 0);
+      expect(panel.x).toBeGreaterThanOrEqual(0);
+    });
+
+    test("names itself in a tooltip where it has no label", async ({ page }) => {
+      await open(page, SECTIONS, 700);
+      await expect(button(page)).toHaveAccessibleName("On this page");
+      const tooltip = page.getByRole("tooltip");
+      await button(page).hover();
+      await expect(tooltip).toHaveText("On this page");
+
+      await page.mouse.move(600, 600);
+      await expect(tooltip).toHaveCount(0);
+      await page.setViewportSize({ width: 1100, height: 800 });
+      await button(page).hover();
+      await page.waitForTimeout(300);
+      await expect(tooltip).toHaveCount(0);
+    });
+
+    test("is not printed", async ({ page }) => {
+      await open(page, SECTIONS, 1100);
+      await button(page).click();
+      await page.emulateMedia({ media: "print" });
+      await expect(button(page)).toBeHidden();
+      await expect(menu(page)).toBeHidden();
+    });
+
+    test.describe("without JavaScript", () => {
+      test.use({ javaScriptEnabled: false });
+
+      test("shows no button", async ({ page }) => {
+        await page.setViewportSize({ width: 1100, height: 800 });
+        await page.goto(SECTIONS);
+        await expect(page.locator(".qe-toolbar")).toBeVisible();
+        await expect(button(page)).toBeHidden();
+      });
+    });
+  });
+
+  test("takes the place of Download Notebook on phones", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile-chrome", "phones only");
+    const notebook = page.locator(".btn__download-notebook");
+
+    await page.goto(SECTIONS);
+    await waitForReady(page);
+    await fillToolbar(page);
+    await expect(button(page)).toBeVisible();
+    await expect(notebook).toBeHidden();
+
+    // Full width less 12px a side, with rows to suit a finger
+    await button(page).click();
+    const { width } = page.viewportSize()!;
+    const panel = await box(menu(page));
+    expect(panel.x).toBe(12);
+    expect(panel.width).toBe(width - 24);
+    expect(await rowHeight(page)).toBe(44);
+
+    await page.goto(NO_SECTIONS);
+    await waitForReady(page);
+    await fillToolbar(page);
+    await expect(notebook).toBeVisible();
+  });
+
+  for (const theme of ["light", "dark"]) {
+    test(`menu - ${theme}`, async ({ page }) => {
+      await page.goto(`${SECTIONS}#section-a4`);
+      await waitForReady(page);
+      if (theme === "dark") {
+        await page.locator(".btn__contrast").click();
+        await page.waitForTimeout(300);
+      }
+      await button(page).click();
+      await expect(menu(page).locator("[aria-current]")).toHaveText("Section A4");
+      await expect(page).toHaveScreenshot(`on-this-page-${theme}.png`);
+    });
+  }
 });

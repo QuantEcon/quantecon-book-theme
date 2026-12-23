@@ -1,43 +1,118 @@
 /**
  * ScrollSpy Module - Tracks scroll position and highlights active TOC items
  *
- * This module provides scroll tracking functionality for the sticky table of contents.
- * It highlights the currently visible section in the TOC as the user scrolls.
+ * This module provides scroll tracking functionality for the page's tables of
+ * contents: the sticky pane, and the menu of the toolbar's "On this page"
+ * button. It highlights the currently visible section in them as the user
+ * scrolls.
  */
 
 /**
- * Initialize ScrollSpy for the sticky table of contents
- * Only activates when the .sticky class is present on the TOC inner container
+ * Initialize ScrollSpy for the sticky table of contents and the toolbar's menu
+ * The pane takes part only when the .sticky class is present on its inner
+ * container
  */
 export function initScrollSpy() {
-  // Only initialize if sticky TOC is enabled
-  const stickyContainer = document.querySelector(".inner.sticky");
-  if (!stickyContainer) {
+  const stickyToc = document.querySelector(".inner.sticky #bd-toc-nav");
+  const menuToc = document.querySelector(".on-this-page__menu");
+
+  // Both are rendered from the same list, so an index means the same section
+  // in each of them
+  const tocs = [stickyToc, menuToc].filter(Boolean).map(readToc);
+  const sections = tocs.length > 0 ? tocs[0].sections : [];
+  if (sections.length === 0) {
     return;
   }
 
-  const stickyToc = stickyContainer.querySelector("#bd-toc-nav");
-  if (!stickyToc) {
-    return;
+  // Offset from top of viewport to consider a section "active"
+  const OFFSET = 120;
+
+  // Get the back-to-top button if it exists
+  const backToTopBtn = document.querySelector(".back-to-top-btn");
+  // Scroll threshold before showing the back-to-top button
+  const BACK_TO_TOP_THRESHOLD = 300;
+
+  /**
+   * Update active state based on current scroll position
+   */
+  function updateActiveSection() {
+    const scrollTop = window.scrollY || document.documentElement.scrollTop;
+    const viewportHeight = window.innerHeight;
+    let activeIndex = -1;
+
+    // Show/hide back-to-top button based on scroll position
+    if (backToTopBtn) {
+      if (scrollTop > BACK_TO_TOP_THRESHOLD) {
+        backToTopBtn.classList.add("visible");
+      } else {
+        backToTopBtn.classList.remove("visible");
+      }
+    }
+
+    // Find the section that is currently in view
+    // We iterate through sections and find the last one whose top is above the threshold
+    for (let i = 0; i < sections.length; i++) {
+      const section = sections[i];
+      const rect = section.element.getBoundingClientRect();
+      const sectionTop = rect.top + scrollTop;
+
+      // Section is considered active if its top is above the offset threshold
+      if (sectionTop <= scrollTop + OFFSET) {
+        activeIndex = i;
+      } else {
+        // Since sections are in order, once we find one below threshold, stop
+        break;
+      }
+    }
+
+    // If we're near the bottom of the page, activate the last section
+    if (
+      scrollTop + viewportHeight >=
+      document.documentElement.scrollHeight - 50
+    ) {
+      activeIndex = sections.length - 1;
+    }
+
+    tocs.forEach((toc) => markActiveSection(toc, activeIndex));
   }
 
-  // Check if autoexpand is enabled via data attribute
-  const autoExpandEnabled = stickyContainer.dataset.autoexpand === "true";
+  // Throttle scroll events for better performance
+  let ticking = false;
 
-  const tocLinks = stickyToc.querySelectorAll("a");
-  if (tocLinks.length === 0) {
-    return;
+  function onScroll() {
+    if (!ticking) {
+      window.requestAnimationFrame(() => {
+        updateActiveSection();
+        ticking = false;
+      });
+      ticking = true;
+    }
   }
 
-  // Build a map of section IDs to their TOC links with hierarchy info
+  // Listen for scroll events
+  window.addEventListener("scroll", onScroll, { passive: true });
+
+  // Initial update
+  updateActiveSection();
+
+  // Add copy-link buttons to each TOC entry
+  if (stickyToc) {
+    initCopyLinks(stickyToc);
+  }
+}
+
+/**
+ * Read a table of contents: its links to sections, with hierarchy info
+ */
+function readToc(root) {
   const sections = [];
   // Get only top-level TOC items (direct children of the main ul)
-  const topLevelUl = stickyToc.querySelector("ul");
+  const topLevelUl = root.querySelector("ul");
   const topLevelItems = topLevelUl
     ? Array.from(topLevelUl.children).filter((el) => el.tagName === "LI")
     : [];
 
-  tocLinks.forEach((link) => {
+  root.querySelectorAll("a").forEach((link) => {
     const href = link.getAttribute("href");
     if (href && href.startsWith("#")) {
       const targetId = href.substring(1);
@@ -71,140 +146,81 @@ export function initScrollSpy() {
     }
   });
 
-  if (sections.length === 0) {
+  return {
+    root,
+    sections,
+    // Check if autoexpand is enabled via data attribute
+    autoExpandEnabled:
+      root.closest("[data-autoexpand]").dataset.autoexpand === "true",
+  };
+}
+
+/**
+ * Highlight one section in a table of contents, or none if there is no such
+ * index
+ */
+function markActiveSection({ root, sections, autoExpandEnabled }, activeIndex) {
+  const activeSection = sections[activeIndex];
+
+  // First, clear all active classes
+  sections.forEach((section) => {
+    section.listItem.classList.remove("active");
+    section.link.classList.remove("active");
+    section.link.removeAttribute("aria-current");
+  });
+
+  // Clear expanded classes only if autoexpand is enabled
+  if (autoExpandEnabled) {
+    root.querySelectorAll("li").forEach((li) => {
+      li.classList.remove("expanded");
+    });
+  }
+
+  if (!activeSection) {
     return;
   }
 
-  // Offset from top of viewport to consider a section "active"
-  const OFFSET = 120;
+  // When autoexpand is disabled, highlight the top-level parent instead
+  // This keeps the visible section highlighted even when scrolling through subsections
+  let { listItem, link } = activeSection;
+  if (!autoExpandEnabled && activeSection.topLevelItem) {
+    listItem = activeSection.topLevelItem;
+    link = listItem.querySelector(":scope > a");
+  }
+  listItem.classList.add("active");
+  if (link) {
+    link.classList.add("active");
+    link.setAttribute("aria-current", "location");
+  }
 
-  // Get the back-to-top button if it exists
-  const backToTopBtn = document.querySelector(".back-to-top-btn");
-  // Scroll threshold before showing the back-to-top button
-  const BACK_TO_TOP_THRESHOLD = 300;
+  // Only do auto-expand logic if the feature is enabled
+  if (autoExpandEnabled) {
+    // Strategy: Expand all ancestors of the active item so it's visible,
+    // AND expand the active item itself if it has children (to show its subsections)
 
-  /**
-   * Update active state based on current scroll position
-   */
-  function updateActiveSection() {
-    const scrollTop = window.scrollY || document.documentElement.scrollTop;
-    const viewportHeight = window.innerHeight;
-    let activeSection = null;
-
-    // Show/hide back-to-top button based on scroll position
-    if (backToTopBtn) {
-      if (scrollTop > BACK_TO_TOP_THRESHOLD) {
-        backToTopBtn.classList.add("visible");
-      } else {
-        backToTopBtn.classList.remove("visible");
-      }
+    // 1. First, expand the active item itself if it has children
+    // This ensures when you're on "4.2 Function Basics", you see 4.2.1, 4.2.2, etc.
+    if (activeSection.listItem.querySelector(":scope > ul")) {
+      activeSection.listItem.classList.add("expanded");
     }
 
-    // Find the section that is currently in view
-    // We iterate through sections and find the last one whose top is above the threshold
-    for (let i = 0; i < sections.length; i++) {
-      const section = sections[i];
-      const rect = section.element.getBoundingClientRect();
-      const sectionTop = rect.top + scrollTop;
-
-      // Section is considered active if its top is above the offset threshold
-      if (sectionTop <= scrollTop + OFFSET) {
-        activeSection = section;
+    // 2. Expand all ancestors from the active item up to the root
+    // Start from the parent of the active item's li
+    let parentUl = activeSection.listItem.parentElement;
+    while (parentUl) {
+      // parentUl is a <ul>, find its parent <li>
+      let parentLi = parentUl.parentElement;
+      if (parentLi && parentLi.tagName === "LI") {
+        // This li contains a ul (which contains our active item), so expand it
+        parentLi.classList.add("expanded");
+        // Move up to the next level
+        parentUl = parentLi.parentElement;
       } else {
-        // Since sections are in order, once we find one below threshold, stop
+        // We've reached the top (nav element or similar)
         break;
       }
     }
-
-    // If we're near the bottom of the page, activate the last section
-    if (
-      scrollTop + viewportHeight >=
-      document.documentElement.scrollHeight - 50
-    ) {
-      activeSection = sections[sections.length - 1];
-    }
-
-    // First, clear all active classes
-    sections.forEach((section) => {
-      section.listItem.classList.remove("active");
-      section.link.classList.remove("active");
-    });
-
-    // Clear expanded classes only if autoexpand is enabled
-    if (autoExpandEnabled) {
-      const allListItems = stickyToc.querySelectorAll("li");
-      allListItems.forEach((li) => {
-        li.classList.remove("expanded");
-      });
-    }
-
-    // Now set active class on current section
-    if (activeSection) {
-      // When autoexpand is disabled, highlight the top-level parent instead
-      // This keeps the visible section highlighted even when scrolling through subsections
-      if (!autoExpandEnabled && activeSection.topLevelItem) {
-        const topLevelLink = activeSection.topLevelItem.querySelector(":scope > a");
-        activeSection.topLevelItem.classList.add("active");
-        if (topLevelLink) {
-          topLevelLink.classList.add("active");
-        }
-      } else {
-        activeSection.listItem.classList.add("active");
-        activeSection.link.classList.add("active");
-      }
-
-      // Only do auto-expand logic if the feature is enabled
-      if (autoExpandEnabled) {
-        // Strategy: Expand all ancestors of the active item so it's visible,
-        // AND expand the active item itself if it has children (to show its subsections)
-
-        // 1. First, expand the active item itself if it has children
-        // This ensures when you're on "4.2 Function Basics", you see 4.2.1, 4.2.2, etc.
-        if (activeSection.listItem.querySelector(":scope > ul")) {
-          activeSection.listItem.classList.add("expanded");
-        }
-
-        // 2. Expand all ancestors from the active item up to the root
-        // Start from the parent of the active item's li
-        let parentUl = activeSection.listItem.parentElement;
-        while (parentUl) {
-          // parentUl is a <ul>, find its parent <li>
-          let parentLi = parentUl.parentElement;
-          if (parentLi && parentLi.tagName === "LI") {
-            // This li contains a ul (which contains our active item), so expand it
-            parentLi.classList.add("expanded");
-            // Move up to the next level
-            parentUl = parentLi.parentElement;
-          } else {
-            // We've reached the top (nav element or similar)
-            break;
-          }
-        }
-      }
-    }
   }
-
-  // Throttle scroll events for better performance
-  let ticking = false;
-
-  function onScroll() {
-    if (!ticking) {
-      window.requestAnimationFrame(() => {
-        updateActiveSection();
-        ticking = false;
-      });
-      ticking = true;
-    }
-  }
-
-  // Listen for scroll events
-  window.addEventListener("scroll", onScroll, { passive: true });
-
-  // Initial update
-  updateActiveSection();
-
-  // Add copy-link buttons to each TOC entry
-  initCopyLinks(stickyToc);
 }
 
 /**

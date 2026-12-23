@@ -157,7 +157,8 @@ Top navigation bar
           }
         }
 
-        svg {
+        // The icons only: the "On this page" menu can hold typeset math
+        svg.feather {
           width: 20px;
           height: 20px;
         }
@@ -174,6 +175,47 @@ Top navigation bar
         /* Issue #342: Reduce margins at medium breakpoint to fit all icons */
         @media (max-width: breakpoints.$md) {
           margin: 0 5px;
+        }
+      }
+    }
+
+    // An open search field gives way to the icons, so that the toolbar keeps
+    // to one row. On narrow screens the view controls make room for it.
+    &:has(.search-open) > ul {
+      flex-wrap: nowrap;
+
+      &.qe-toolbar__main {
+        flex-shrink: 0;
+      }
+
+      &.qe-toolbar__links {
+        min-width: 0;
+      }
+
+      > li.btn__search {
+        flex-shrink: 1;
+        min-width: 0;
+
+        form {
+          display: flex;
+          align-items: center;
+          min-width: 0;
+        }
+
+        input {
+          min-width: 0;
+        }
+
+        svg {
+          flex-shrink: 0;
+        }
+      }
+
+      @media (max-width: (breakpoints.$lg - 1px)) {
+        > li.btn__plus,
+        > li.btn__minus,
+        > li.btn__fullscreen {
+          display: none;
         }
       }
     }

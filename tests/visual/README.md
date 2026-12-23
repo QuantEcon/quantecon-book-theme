@@ -36,6 +36,12 @@ files and `/update-snapshots` on the bump PR.
 ### Definition lists
 - `<dl>` rendering, glossary block
 
+### On this page
+- The right-hand pane or the toolbar button at each width, never both
+- The pane's position beside the page, with the sidebar open and closed
+- The menu: opening, choosing a section, closing, fit, RTL, print, no JavaScript
+- The toolbar's one row at each width, with the search field open too
+
 ### Viewports
 - Desktop (1280×720)
 - Mobile (Pixel 5)

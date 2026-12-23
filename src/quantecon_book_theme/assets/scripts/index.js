@@ -18,6 +18,7 @@ import { initPopups, initLauncherSettings } from "./popups.js";
 import { initPageHeader, initChangelog } from "./page-header.js";
 import { initStderrWarnings } from "./stderr-warnings.js";
 import { initScrollSpy } from "./scrollspy.js";
+import { initOnThisPage } from "./on-this-page.js";
 import { initLanguageSwitcher } from "./language-switcher.js";
 import { initAnnouncement } from "./announcement.js";
 
@@ -50,8 +51,9 @@ document.addEventListener("DOMContentLoaded", function () {
   // Initialize stderr warnings
   initStderrWarnings();
 
-  // Initialize sticky TOC scroll tracking
+  // Initialize the "On this page" lists: scroll tracking, and the toolbar button
   initScrollSpy();
+  initOnThisPage();
 
   // Initialize language switcher
   initLanguageSwitcher();

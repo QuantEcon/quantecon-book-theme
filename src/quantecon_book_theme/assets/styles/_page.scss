@@ -73,16 +73,16 @@ Main page structure and components
   }
 
   &__toc {
+    // 3rem from the page, or closer where the window has less room than that
+    // (0.5rem covers a classic scrollbar, which 100vw includes). Where there is
+    // no room at all, the toolbar's button takes over: see _on-this-page.scss.
+    --qe-page-toc-offset: max(-200px - 3rem, (100% - 100vw) / 2 + 0.5rem);
     position: absolute;
-    right: calc(-200px - 3rem);
+    right: var(--qe-page-toc-offset);
     top: 0;
     margin: 0;
     height: 100%;
     width: 200px;
-
-    @media (max-width: 1350px) {
-      display: none;
-    }
 
     // Non-sticky default: inner fills container height
     .inner:not(.sticky) {
