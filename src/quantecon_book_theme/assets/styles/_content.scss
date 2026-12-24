@@ -327,3 +327,10 @@ div.cell {
     font-size: 1.2rem;
   }
 }
+
+/* A {contents} list makes Sphinx wrap each heading's text in an a.toc-backref
+   link. Let the link take the heading colour instead of the link colour (#500). */
+:is(h1, h2, h3, h4, h5, h6) > a.toc-backref,
+:is(h1, h2, h3, h4, h5, h6) > a.toc-backref:visited {
+  color: inherit;
+}
