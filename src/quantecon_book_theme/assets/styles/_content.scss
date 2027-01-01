@@ -171,6 +171,19 @@ Tables, figures, cells, code blocks
     margin: 0 auto;
   }
 
+  // A picture with a height of its own (`:scale:` and `:height:` both set one)
+  // kept it when the page was too narrow for its width, which squashed it.
+  // Keep its shape, and where pages are narrow don't keep room for the height.
+  img[style*="height"] {
+    object-fit: contain;
+  }
+
+  @media (max-width: breakpoints.$md) {
+    img[style*="height"][style*="width"] {
+      height: auto !important;
+    }
+  }
+
   .math {
     color: #333;
   }
@@ -181,6 +194,24 @@ Tables, figures, cells, code blocks
 
   div.math {
     margin: 2rem 0;
+  }
+
+  // PyData's stylesheet hides whatever part of a formula doesn't fit across the
+  // page, and lets only a displayed equation scroll. Let a formula in a
+  // sentence scroll too: on a phone, a long one lost its end.
+  span.math mjx-container {
+    overflow-x: auto;
+    overflow-y: hidden;
+    // Room for an accent that is wider than its letter.
+    padding-right: 2px;
+    margin-right: -2px;
+  }
+
+  // MathJax's hidden copy for screen readers is often a little wider than the
+  // formula it copies, which would add a scroll bar to one that fits.
+  span.math mjx-assistive-mml {
+    width: 100% !important;
+    height: 100% !important;
   }
 
   .MathJax {

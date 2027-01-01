@@ -1,0 +1,49 @@
+/*
+-----------------------------------
+PRINT STYLES
+What a reader gets from the browser's print command, and from "Lecture (PDF)"
+on the toolbar, which calls it. The general rules for paper (black on white,
+page breaks, a link's address after it) are in _html5boilerplate.scss.
+-----------------------------------
+*/
+
+@media print {
+  // These stay in place on screen while the page scrolls. On paper a fixed
+  // element is repeated on every sheet, over the top of the text.
+  .qe-toolbar,
+  .qe-sidebar,
+  .qe-page__toc,
+  .copybtn {
+    display: none !important;
+  }
+
+  // The space at the top of the page that the toolbar covers on screen.
+  .qe-page {
+    padding-top: 0;
+  }
+
+  // Where a link goes is worth printing for another website. The address of a
+  // page on this one is relative, and a figure's is the path of its file.
+  a[href]:not([href^="http"])::after,
+  a[href]:has(img)::after {
+    content: none;
+  }
+
+  .qe-page__content {
+    // Dark mode dims figures, which would print them on grey.
+    img {
+      filter: none !important;
+      opacity: 1 !important;
+    }
+
+    // Nothing scrolls on paper, so let a long formula in a sentence run into
+    // the margin. Its box must not reach over the next character, because
+    // every box has a white background here.
+    span.math,
+    span.math mjx-container {
+      overflow: visible;
+      padding-right: 0;
+      margin-right: 0;
+    }
+  }
+}

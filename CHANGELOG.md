@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **Every figure has a white background in dark mode** — a figure with a transparent background and black lines or text could not be read on the dark page. Every image in a page's content, plots from code cells included, now has a white background there, with 2px corners and no padding. Authors do nothing, and a figure that already has a white background looks the same apart from its corners. The theme's own images, light mode and the dimming of images in dark mode are unchanged. An image with PyData's class `only-dark` is drawn for the dark page and gets no white. A site can set another colour with `--qe-dark-figure-bg`.
 
+### Fixed
+- **A long formula in a sentence is no longer cut off on phones** — PyData's stylesheet hid whatever part of it did not fit across the page, and only displayed equations could scroll. A long formula now scrolls sideways too. One that fits looks the same.
+- **A picture sized with `:scale:` or `:height:` keeps its shape on phones** — it was made narrower to fit the page but not lower, so it was squashed, some to less than half their width.
+- **Printing a lecture, or saving it with "Lecture (PDF)", no longer puts the toolbar over the text of every sheet** — the toolbar, the sidebar and the "On this page" pane stay off the paper, and the page starts at the top of the first sheet. A figure no longer has the path of its file under it, nor a link within the site its relative address; links to other websites keep theirs. Figures are not dimmed when the page is printed from dark mode.
+
 ## [0.24.0] - 2026-12-23
 
 ### Added

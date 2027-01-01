@@ -314,6 +314,93 @@ test.describe("Theme Features", () => {
     }
   });
 
+  // PyData's stylesheet hides the end of a formula that is wider than the page
+  test("a long formula in a sentence scrolls", async ({ page }) => {
+    await page.goto("/synthetic/math.html");
+    await waitForReady(page);
+    await page.waitForTimeout(1000);
+
+    const widths = await page
+      .locator(".qe-page__content span.math mjx-container")
+      .evaluateAll((formulas) => {
+        const read = (formula: Element) => ({
+          overflow: getComputedStyle(formula).overflowX,
+          hidden: formula.scrollWidth - formula.clientWidth,
+        });
+        const short = formulas.map(read);
+        const math = formulas[0].querySelector<HTMLElement>("mjx-math")!;
+        math.style.display = "inline-block";
+        math.style.width = "3000px";
+        return { short, long: read(formulas[0]) };
+      });
+    expect(widths.long.overflow).toBe("auto");
+    expect(widths.long.hidden).toBeGreaterThan(1000);
+    // MathJax's copy for screen readers adds no scroll bar to one that fits
+    expect(widths.short.length).toBeGreaterThan(0);
+    for (const { hidden } of widths.short) expect(hidden).toBeLessThanOrEqual(1);
+  });
+
+  // `:scale:` gives a picture a width and a height, `:height:` a height
+  test("a picture narrower than its size keeps its shape", async ({ page }) => {
+    await page.goto("/synthetic/math.html");
+    await waitForReady(page);
+    const fits = await page.locator(".qe-page__content").evaluate((content) => {
+      const src =
+        "data:image/svg+xml," +
+        encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="1000"/>',
+        );
+      const sizes = ["width: 4000px; height: 1000px;", "height: 1000px;"];
+      const images = sizes.map((style) => {
+        const img = document.createElement("img");
+        img.setAttribute("style", style);
+        img.src = src;
+        content.prepend(img);
+        return img;
+      });
+      return Promise.all(
+        images.map(async (img) => {
+          await img.decode();
+          const { width, height } = img.getBoundingClientRect();
+          return { fit: getComputedStyle(img).objectFit, shape: width / height };
+        }),
+      );
+    });
+    for (const { fit } of fits) expect(fit).toBe("contain");
+    const narrow = (page.viewportSize()?.width ?? 0) <= 768;
+    if (narrow) expect(fits[0].shape).toBeCloseTo(4, 1);
+  });
+
+  // "Lecture (PDF)" on the toolbar prints the page too
+  test("prints the lecture without the toolbar", async ({ page }) => {
+    await page.goto("/synthetic/typography.html");
+    await waitForReady(page);
+    await page.locator(".btn__contrast").click();
+    await expect(page.locator("body.dark-theme")).toHaveCount(1);
+    await page.emulateMedia({ media: "print" });
+
+    await expect(page.locator(".qe-toolbar")).toBeHidden();
+    await expect(page.locator(".qe-sidebar")).toBeHidden();
+    await expect(page.locator(".qe-page__toc")).toBeHidden();
+    const printed = await page.locator(".qe-page__content").evaluate((content) => {
+      const box = document.createElement("div");
+      box.innerHTML = `
+        <a href="https://example.org/">other site</a>
+        <a href="intro.html">this site</a>
+        <a href="https://example.org/"><img alt="" width="9" height="9"></a>`;
+      content.prepend(box);
+      const after = [...box.querySelectorAll("a")].map(
+        (a) => getComputedStyle(a, "::after").content,
+      );
+      const { filter, opacity } = getComputedStyle(box.querySelector("img")!);
+      const page = getComputedStyle(content.closest(".qe-page")!);
+      return { after, filter, opacity, top: page.paddingTop };
+    });
+    expect(printed.after[0]).toContain("example.org");
+    expect(printed.after.slice(1)).toEqual(["none", "none"]);
+    expect(printed).toMatchObject({ filter: "none", opacity: "1", top: "0px" });
+  });
+
   test("toolbar visibility", async ({ page }) => {
     await page.goto("/intro.html");
     await waitForReady(page);
