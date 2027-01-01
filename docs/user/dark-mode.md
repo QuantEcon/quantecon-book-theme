@@ -70,9 +70,9 @@ can't be read on a dark one. The theme's own images, such as the logo and the
 licence badge, don't get the background, and light mode is not affected.
 
 At the moment images are also dimmed. All of them are a little darker than in
-light mode, and figures, plots and images that link to a larger version are
-shown at 88% opacity as well, until the reader hovers over them. Colours are
-never inverted, because heat maps and shading would read backwards.
+light mode, and figures, plots and images with a link are shown at 88% opacity
+as well, until the reader hovers over them. Colours are never inverted, because
+heat maps and shading would read backwards.
 
 For projects with a dedicated dark mode logo, see the
 [dark logo configuration](configuration.md).
@@ -85,10 +85,10 @@ Most figures need nothing from you, plots from code cells included.
 
 Add the class `dark-light` only when you have looked at the figure in both
 modes and can read it in each. The class removes the white background and some
-of the dimming, so the figure sits directly on the page. Two things make that work: a transparent
-background, **and** mid-tone lines, text and colours. Transparency alone isn't
-enough: a transparent figure with black lines is the one that needs the white
-background.
+of the dimming, so the figure sits directly on the page. Two things make that
+work: a transparent background, **and** mid-tone lines, text and colours.
+Transparency alone isn't enough: a transparent figure with black lines is the
+one that needs the white background.
 
 Give an image the class with the `:class:` option:
 
@@ -138,14 +138,16 @@ A diagram is best as one SVG in the page's colours. Draw its lines and text in
 ```
 ````
 
-It then follows the reader's mode, with no white background. An SVG shown with
+It then follows the reader's mode, with no white background. There is no `:alt:`
+option here, so describe the diagram in the file: put `role="img"` on the `<svg>`
+element and a `<title>` first inside it. An SVG shown with
 `{image}` or `{figure}` can't take the page's colours. The `{raw}` form shows on
 the website only, so use an ordinary figure if the page is also published as a
 PDF or a notebook.
 
 Don't draw a second plot for dark mode in a code cell.
 
-There are no separate light and dark files for a figure yet. Both would show in
+Don't use separate light and dark files for a figure yet. Both would show in
 downloaded notebooks and PDFs, and translators would have twice as many images
 to keep in step.
 

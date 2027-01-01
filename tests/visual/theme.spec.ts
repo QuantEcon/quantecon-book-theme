@@ -200,11 +200,20 @@ test.describe("Theme Features", () => {
     const NONE = "rgba(0, 0, 0, 0)";
 
     // Put the figures at the top of the page, and return their images' styles
-    async function styles(page: Page, figures: Record<string, string>, dark: boolean) {
+    async function styles(
+      page: Page,
+      figures: Record<string, string>,
+      dark: boolean,
+      contentClass = "",
+    ) {
       await page.goto("/synthetic/typography.html");
       await waitForReady(page);
-      if (dark) await page.locator(".btn__contrast").click();
-      return page.locator(".qe-page__content").evaluate((content, figures) => {
+      // The theme remembers the mode, so a second visit may start in the dark
+      const isDark = (await page.locator("body.dark-theme").count()) > 0;
+      if (isDark !== dark) await page.locator(".btn__contrast").click();
+      await expect(page.locator("body.dark-theme")).toHaveCount(dark ? 1 : 0);
+      return page.locator(".qe-page__content").evaluate((content, [figures, contentClass]) => {
+        content.className += ` ${contentClass}`;
         const read = (image: Element) => {
           const { backgroundColor, borderRadius, padding, filter, opacity } =
             getComputedStyle(image);
@@ -220,7 +229,7 @@ test.describe("Theme Features", () => {
           ...Object.fromEntries(added),
           licence: read(document.querySelector(".qe-page__footer img")!),
         };
-      }, figures);
+      }, [figures, contentClass] as const);
     }
 
     test("have a white background", async ({ page }) => {
@@ -245,6 +254,21 @@ test.describe("Theme Features", () => {
         // Wherever the class is, the figure looks the same
         expect(style, name).toEqual(dark["on the image"]);
       }
+      const whole = await styles(page, { figure: FIGURES.figure }, true, "dark-light");
+      expect(whole.figure).toEqual(dark["on the image"]);
+    });
+
+    test("have none with PyData's class only-dark", async ({ page }) => {
+      const dark = await styles(
+        page,
+        {
+          "on the image": `<figure>${img("only-dark")}</figure>`,
+          "on the figure": `<figure class="only-dark">${img()}</figure>`,
+        },
+        true,
+      );
+      expect(dark["on the image"].backgroundColor).toBe(NONE);
+      expect(dark["on the figure"].backgroundColor).toBe(NONE);
     });
   });
 

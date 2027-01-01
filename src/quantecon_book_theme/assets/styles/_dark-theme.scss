@@ -478,17 +478,19 @@ body.dark-theme {
 
     // Figures are drawn for a white page: black text and lines on a transparent
     // background can't be read on this one. The class `dark-light`, on the image
-    // or on any element around it, marks a figure that works on both.
+    // or on any element around it, marks a figure that works on both. PyData's
+    // `only-dark` marks one drawn for the dark page, so it gets no white either.
     // The corners and the padding are set here and nowhere else.
-    img:not(.dark-light, .dark-light *) {
+    img:not(.dark-light, .dark-light *, .only-dark, .only-dark *) {
       background-color: var(--qe-dark-figure-bg);
       border-radius: 2px;
       padding: 0;
     }
 
     // PyData's stylesheet puts a filter on every image except one that has
-    // `dark-light` itself. Leave it off inside an element with the class too.
-    .dark-light img {
+    // `dark-light` itself. Leave it off inside an element with the class too,
+    // wherever that element is.
+    img:is(.dark-light *) {
       filter: none;
     }
   }
