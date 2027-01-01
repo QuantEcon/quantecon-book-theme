@@ -38,6 +38,7 @@ body.dark-theme {
   --qe-dark-inline-code: #e0b0ff;
   --qe-dark-accent:      #0072bc;
   --qe-dark-accent-dark: #005a96;
+  --qe-dark-figure-bg:   #ffffff;
 
   // =========================================
   // BASE: Body, text, headings
@@ -460,8 +461,8 @@ body.dark-theme {
   }
 
   // =========================================
-  // IMAGES: Subtle brightness reduction instead of aggressive inversion
-  // Only invert SVG line art; leave photos/plots natural
+  // IMAGES: a white background behind every figure, and a slight dimming.
+  // Colours are never inverted: heat maps and shading would read backwards.
   // =========================================
   .qe-page__content {
     .image-reference img,
@@ -473,6 +474,24 @@ body.dark-theme {
       &:hover {
         opacity: 1;
       }
+    }
+
+    // Figures are drawn for a white page: black text and lines on a transparent
+    // background can't be read on this one. The class `dark-light`, on the image
+    // or on any element around it, marks a figure that works on both. PyData's
+    // `only-dark` marks one drawn for the dark page, so it gets no white either.
+    // The corners and the padding are set here and nowhere else.
+    img:not(.dark-light, .dark-light *, .only-dark, .only-dark *) {
+      background-color: var(--qe-dark-figure-bg);
+      border-radius: 2px;
+      padding: 0;
+    }
+
+    // PyData's stylesheet puts a filter on every image except one that has
+    // `dark-light` itself. Leave it off inside an element with the class too,
+    // wherever that element is.
+    img:is(.dark-light *) {
+      filter: none;
     }
   }
 
