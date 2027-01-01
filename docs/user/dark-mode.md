@@ -92,7 +92,8 @@ one that needs the white background.
 
 Small labels are the limit. Small text needs a contrast of 4.5:1, and no one
 colour has that on both pages: the grey `#808080` is about 4:1 on each. That is
-enough for lines and for labels of 18 points or more. Keep the class for
+enough for lines and for labels that show at 18 points or more. A wide figure
+is scaled down to fit the page, and its labels with it. Keep the class for
 figures with labels that large, and leave a figure with smaller ones on white.
 
 Give an image the class with the `:class:` option:
