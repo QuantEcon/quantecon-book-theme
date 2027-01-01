@@ -90,6 +90,12 @@ work: a transparent background, **and** mid-tone lines, text and colours.
 Transparency alone isn't enough: a transparent figure with black lines is the
 one that needs the white background.
 
+Small labels are the limit. Small text needs a contrast of 4.5:1, and no one
+colour has that on both pages: the grey `#808080` is about 4:1 on each. That is
+enough for lines and for labels that show at 18 points or more. A wide figure
+is scaled down to fit the page, and its labels with it. Keep the class for
+figures with labels that large, and leave a figure with smaller ones on white.
+
 Give an image the class with the `:class:` option:
 
 ````md
@@ -123,7 +129,7 @@ grey = "#808080"
 fig, ax = plt.subplots(facecolor="none")
 ax.set_facecolor("none")
 ax.plot([0, 1, 4, 9])
-ax.tick_params(colors=grey)
+ax.tick_params(colors=grey, labelsize=18)
 ax.spines[:].set_color(grey)
 plt.show()
 ```
