@@ -181,6 +181,73 @@ test.describe("Theme Features", () => {
     });
   }
 
+  // Figures are drawn for a white page, so dark mode puts white behind them. The
+  // class `dark-light`, on the image or around it, takes the white away.
+  test.describe("figures in dark mode", () => {
+    const img = (className = "") =>
+      `<img class="${className}" width="9" height="9" src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=">`;
+    const FIGURES = {
+      image: `<p>${img()}</p>`,
+      "image with a link": `<a class="image-reference" href="#">${img()}</a>`,
+      figure: `<figure>${img()}</figure>`,
+      plot: `<div class="cell_output">${img()}</div>`,
+    };
+    const DARK_LIGHT = {
+      "on the image": `<figure>${img("dark-light")}</figure>`,
+      "on the figure": `<figure class="dark-light">${img()}</figure>`,
+      "further out": `<div class="dark-light"><div><figure>${img()}</figure></div></div>`,
+    };
+    const NONE = "rgba(0, 0, 0, 0)";
+
+    // Put the figures at the top of the page, and return their images' styles
+    async function styles(page: Page, figures: Record<string, string>, dark: boolean) {
+      await page.goto("/synthetic/typography.html");
+      await waitForReady(page);
+      if (dark) await page.locator(".btn__contrast").click();
+      return page.locator(".qe-page__content").evaluate((content, figures) => {
+        const read = (image: Element) => {
+          const { backgroundColor, borderRadius, padding, filter, opacity } =
+            getComputedStyle(image);
+          return { backgroundColor, borderRadius, padding, filter, opacity };
+        };
+        const added = Object.entries(figures).map(([name, html]) => {
+          const box = document.createElement("div");
+          box.innerHTML = html;
+          content.prepend(box);
+          return [name, read(box.querySelector("img")!)] as const;
+        });
+        return {
+          ...Object.fromEntries(added),
+          licence: read(document.querySelector(".qe-page__footer img")!),
+        };
+      }, figures);
+    }
+
+    test("have a white background", async ({ page }) => {
+      const light = await styles(page, FIGURES, false);
+      const dark = await styles(page, FIGURES, true);
+      for (const name of Object.keys(FIGURES)) {
+        expect(light[name], name).toMatchObject({ backgroundColor: NONE, borderRadius: "0px" });
+        expect(dark[name], name).toMatchObject({
+          backgroundColor: "rgb(255, 255, 255)",
+          borderRadius: "2px",
+          padding: "0px",
+        });
+      }
+      // The theme's own images are not figures
+      expect(dark.licence.backgroundColor).toBe(NONE);
+    });
+
+    test("have none with the class dark-light", async ({ page }) => {
+      const { licence, ...dark } = await styles(page, DARK_LIGHT, true);
+      for (const [name, style] of Object.entries(dark)) {
+        expect(style, name).toMatchObject({ backgroundColor: NONE, borderRadius: "0px" });
+        // Wherever the class is, the figure looks the same
+        expect(style, name).toEqual(dark["on the image"]);
+      }
+    });
+  });
+
   test("code block styling", async ({ page }) => {
     await page.goto("/synthetic/code-blocks.html");
     await waitForReady(page);
