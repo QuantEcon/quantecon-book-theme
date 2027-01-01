@@ -70,9 +70,9 @@ can't be read on a dark one. The theme's own images, such as the logo and the
 licence badge, don't get the background, and light mode is not affected.
 
 At the moment images are also dimmed. All of them are a little darker than in
-light mode, and figures, plots and images with a link are shown at 88% opacity
-as well, until the reader hovers over them. Colours are never inverted, because
-heat maps and shading would read backwards.
+light mode, and figures and plots are shown at 88% opacity as well, until the
+reader hovers over them. Colours are never inverted, because heat maps and
+shading would read backwards.
 
 For projects with a dedicated dark mode logo, see the
 [dark logo configuration](configuration.md).
