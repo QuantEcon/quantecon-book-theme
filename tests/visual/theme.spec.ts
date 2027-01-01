@@ -325,6 +325,88 @@ test.describe("Theme Features", () => {
   });
 });
 
+test.describe("Keyboard", () => {
+  const PAGE = "/synthetic/math.html";
+
+  // What has the focus: an element's name, or its text
+  const focused = (page: Page) =>
+    page.evaluate(() => {
+      const element = document.activeElement as HTMLElement;
+      return (element.ariaLabel || element.innerText).trim();
+    });
+
+  test("starts at a link to the content, then the toolbar", async ({ page }) => {
+    await page.goto(PAGE);
+    await waitForReady(page);
+    const link = page.getByRole("link", { name: "Skip to content" });
+    await expect(link).not.toBeInViewport();
+    await page.keyboard.press("Tab");
+    await expect(link).toBeFocused();
+    await expect(link).toBeInViewport();
+    await page.keyboard.press("Tab");
+    expect(await focused(page)).toBe("Table of Contents");
+
+    await link.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("main")).toBeFocused();
+  });
+
+  test("reaches every item of the toolbar, each with a name", async ({ page }) => {
+    await page.goto(PAGE);
+    await waitForReady(page);
+    const items = page.locator(".qe-toolbar__inner > ul > li:visible");
+    expect(await items.count()).toBeGreaterThan(3);
+    for (const item of await items.all()) {
+      const control = item.locator("button:visible, a:visible").first();
+      await control.focus();
+      await expect(control).toBeFocused();
+      await expect(control).toHaveAccessibleName(/\w/);
+    }
+  });
+
+  test("switches dark mode, and says whether it's on", async ({ page }) => {
+    await page.goto(PAGE);
+    await waitForReady(page);
+    const button = page.getByRole("button", { name: "Dark mode" });
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await button.press("Enter");
+    await expect(page.locator("body.dark-theme")).toHaveCount(1);
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("opens the contents, goes into them and comes back", async ({ page }) => {
+    await page.goto(PAGE);
+    await waitForReady(page);
+    const button = page.getByRole("button", { name: "Table of Contents" });
+    const sidebar = page.locator(".qe-sidebar");
+    const link = sidebar.getByRole("link").first();
+
+    // Closed, its links are not stops of the Tab key
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(sidebar).toHaveCSS("visibility", "hidden");
+
+    await button.press("Enter");
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    await expect(link).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(link).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(button).toBeFocused();
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(sidebar).toHaveCSS("visibility", "hidden");
+  });
+
+  test("skips the links of the closed list of changes", async ({ page }) => {
+    await page.goto(PAGE);
+    await waitForReady(page);
+    const button = page.locator("#changelog-toggle");
+    const changes = page.locator("#changelog-content");
+    await expect(changes).toHaveCSS("visibility", "hidden");
+    await button.press("Enter");
+    await expect(changes).toHaveCSS("visibility", "visible");
+  });
+});
+
 test.describe("Typography Styling", () => {
   test("bold text styling", async ({ page }) => {
     await page.goto("/synthetic/typography.html");

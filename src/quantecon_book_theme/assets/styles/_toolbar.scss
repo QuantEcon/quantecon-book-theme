@@ -14,15 +14,29 @@ Top navigation bar
   // toolbar — anchors the sidebar to the same top-left corner as the
   // toolbar's toggle button. Content's toolbar clearance lives on .qe-page
   // (padding-top:4rem). At narrow widths the drawer (z-index:10) sits above
-  // the toolbar (z-index:2), preserving existing behaviour.
+  // the toolbar (z-index:3), preserving existing behaviour.
   position: fixed;
   top: 0;
   left: 0;
   width: 100%;
   padding: 0 1rem;
-  z-index: 2;
+  z-index: 3;
   background-color: #efefef;
   border-bottom: 1px solid #ccc;
+
+  // The buttons look like the bare icons they hold
+  &__button {
+    display: inline-block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    line-height: inherit;
+    cursor: pointer;
+  }
 
   &__inner {
     margin: 0 auto 0 auto;
@@ -128,9 +142,8 @@ Top navigation bar
             }
           }
 
-          svg {
+          .qe-toolbar__button {
             position: relative;
-            background-color: transparent;
             z-index: 999;
             top: -1px;
             left: -4px;
@@ -206,7 +219,7 @@ Top navigation bar
           min-width: 0;
         }
 
-        svg {
+        .qe-toolbar__button {
           flex-shrink: 0;
         }
       }

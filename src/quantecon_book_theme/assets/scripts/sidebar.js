@@ -6,9 +6,11 @@
 export function initSidebar() {
   const $sidebar = $(".qe-sidebar");
   const $sidebarToggle = $(".btn__sidebar");
+  const $sidebarButton = $sidebarToggle.find("button");
 
   function openSidebar() {
     $sidebarToggle.addClass("btn-active");
+    $sidebarButton.attr("aria-expanded", "true");
     $sidebar.removeClass("inactive");
     $(".qe-toolbar svg.feather.feather-menu").replaceWith(
       feather.icons.x.toSvg(),
@@ -18,6 +20,7 @@ export function initSidebar() {
 
   function closeSidebar() {
     $sidebarToggle.removeClass("btn-active");
+    $sidebarButton.attr("aria-expanded", "false");
     $sidebar.addClass("inactive");
     $(".qe-toolbar svg.feather.feather-x").replaceWith(
       feather.icons.menu.toSvg(),
@@ -45,6 +48,11 @@ export function initSidebar() {
     event.stopPropagation();
     if ($sidebar.hasClass("inactive")) {
       openSidebar();
+      // A key press on the button has no `detail`, the number of clicks. The
+      // next Tab then goes into the sidebar, past the rest of the toolbar.
+      if (event.detail === 0) {
+        $sidebar.trigger("focus");
+      }
     } else {
       closeSidebar();
     }
@@ -55,6 +63,14 @@ export function initSidebar() {
           $("body").off("click");
         }
       });
+    }
+  });
+
+  // Escape closes the sidebar from inside it, and goes back to the button
+  $sidebar.on("keydown", function (event) {
+    if (event.key === "Escape") {
+      $sidebarButton.trigger("focus");
+      closeSidebar();
     }
   });
 }

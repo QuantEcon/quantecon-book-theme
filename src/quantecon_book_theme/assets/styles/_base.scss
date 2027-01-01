@@ -63,6 +63,28 @@ html {
   }
 }
 
+// Shown only while it has the keyboard focus
+.qe-skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 4;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  background-color: #fff;
+  color: colors.$primary;
+
+  &:not(:focus) {
+    transform: translateY(-200%);
+  }
+}
+
+// Places that a link or a script moves the focus to, not controls
+#qe-content:focus,
+#site-navigation:focus {
+  outline: none;
+}
+
 .show-for-sr {
   position: absolute !important;
   width: 1px;
@@ -90,14 +112,17 @@ body {
     display: block;
   }
 
-  .dark-logo-img {
+  // With its link, which would be a stop of the Tab key with nothing to see
+  .dark-logo-img,
+  a:has(> .dark-logo-img) {
     display: none;
   }
 }
 
 .section,
 .reference,
-.math {
+.math,
+#qe-content {
   scroll-margin-top: 60px;
 }
 

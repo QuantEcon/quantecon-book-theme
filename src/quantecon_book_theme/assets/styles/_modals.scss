@@ -13,8 +13,13 @@ Popups, dialogs, settings
     list-style-type: none;
   }
 
-  p {
+  p,
+  button {
     margin: 0rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
     color: #0072bc;
 
     &:hover {

@@ -13,6 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **Every figure has a white background in dark mode** — a figure with a transparent background and black lines or text could not be read on the dark page. Every image in a page's content, plots from code cells included, now has a white background there, with 2px corners and no padding. Authors do nothing, and a figure that already has a white background looks the same apart from its corners. The theme's own images, light mode and the dimming of images in dark mode are unchanged. An image with PyData's class `only-dark` is drawn for the dark page and gets no white. A site can set another colour with `--qe-dark-figure-bg`.
 
+### Fixed
+- **The toolbar works from the keyboard and with a screen reader** — contents, search, full screen, font size, dark mode, the notebook launcher and the PDF button answered only to a mouse or a touch, and they and the icon links had no names. They are now buttons and links with names, and look the same. The toolbar comes before the page for the Tab key, after a "Skip to content" link that shows only while it has the focus. The contents sidebar and the toolbar's popups take the focus when they open from the keyboard, and close on Escape. The tooltips show on keyboard focus too.
+- **The Tab key no longer stops at links that can't be seen** — those in the closed contents sidebar, in the closed list of changes, in closed code warnings, and on the logo of the other colour mode.
+- **The licence badge has a text alternative.**
+
 ## [0.24.0] - 2026-12-23
 
 ### Added
