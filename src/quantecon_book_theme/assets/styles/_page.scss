@@ -445,11 +445,14 @@ Main page structure and components
       max-height: 0;
       overflow: hidden;
       opacity: 0;
+      // Keeps its links out of the Tab order while it's closed
+      visibility: hidden;
       transition: all 0.3s ease;
 
       &.expanded {
         max-height: 600px;
         opacity: 1;
+        visibility: visible;
         overflow-y: auto;
       }
 

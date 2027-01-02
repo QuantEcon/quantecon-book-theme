@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A long formula in a sentence is no longer cut off on phones** — PyData's stylesheet hid whatever part of it did not fit across the page, and only displayed equations could scroll. A long formula now scrolls sideways too. One that fits looks the same.
 - **A picture sized with `:scale:` or `:height:` keeps its shape on phones** — it was made narrower to fit the page but not lower, so it was squashed, some to less than half their width.
 - **Printing a lecture, or saving it with "Lecture (PDF)", no longer puts the toolbar over the text of every sheet** — the toolbar, the sidebar and the "On this page" pane stay off the paper, and the page starts at the top of the first sheet. A figure no longer has the path of its file under it, nor a link within the site its relative address; links to other websites keep theirs, unless the link is a picture. Figures are not dimmed when the page is printed from dark mode.
+- **The toolbar works from the keyboard and with a screen reader** — contents, search, full screen, font size, dark mode, the notebook launcher and the PDF button answered only to a mouse or a touch, and they and the icon links had no names. They are now buttons and links with names, and look the same. The toolbar comes before the page for the Tab key, after a "Skip to content" link that shows only while it has the focus. The contents sidebar and the toolbar's popups take the focus when they open from the keyboard, and close on Escape. The tooltips show on keyboard focus too, except the language menu's, which would cover the menu.
+- **The Tab key no longer stops at links that can't be seen** — those in the closed contents sidebar, in the closed list of changes, in closed code warnings, and on the logo of the other colour mode.
+- **The licence badge has a text alternative.**
 
 ## [0.24.0] - 2026-12-23
 
