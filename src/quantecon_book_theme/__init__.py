@@ -594,8 +594,9 @@ def add_to_context(app, pagename, templatename, context, doctree):
             )
         context["pdf_book_path"] = "/_pdf/" + context["pdf_book_name"] + ".pdf"
 
-    # check if notebook folder is present
-    if os.path.isdir(app.outdir / "_notebooks"):
+    # only offer a notebook download when this page has a notebook file
+    notebook_file = app.outdir / "_notebooks" / (context["pagename"] + ".ipynb")
+    if os.path.isfile(notebook_file):
         if "download_nb_path" in app.config.html_theme_options:
             context["notebook_path"] = (
                 app.config.html_theme_options["download_nb_path"]

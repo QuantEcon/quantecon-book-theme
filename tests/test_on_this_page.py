@@ -37,9 +37,13 @@ def build(tmp_path_factory):
         book = tmp_path_factory.mktemp("on_this_page") / "book"
         copytree(SITE, book, ignore=ignore_patterns("_build", "build_warnings.log"))
         (book / "page1.md").write_text(PAGE1, encoding="utf-8")
-        out = book / "_build" / "html"
+        out = book.parent / "html"
         if notebooks:
             (out / "_notebooks").mkdir(parents=True)
+            (out / "_notebooks" / "page1.ipynb").write_text(
+                '{"cells": [], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}',
+                encoding="utf-8",
+            )
         result = subprocess.run(
             [sys.executable, "-m", "sphinx", "-b", "html", "-a", "-W", "-q"]
             + [str(book), str(out), *options],
@@ -120,6 +124,15 @@ class TestOnThisPageButton:
         """The stylesheet hides it by this class where the button takes its place."""
         soup = page(WITH_SECTIONS)
         assert soup.select_one("li.btn__download-notebook a[download]") is not None
+
+    @pytest.mark.parametrize("name", ("genindex.html", "search.html"))
+    def test_generated_pages_have_no_download_button(self, page, name):
+        """Sphinx-generated pages have no notebook to download."""
+        assert page(name).select_one("li.btn__download-notebook") is None
+
+    def test_page_without_a_notebook_has_no_download_button(self, page):
+        """A page with no matching notebook file must not get a dead button."""
+        assert page(WITHOUT_SECTIONS).select_one("li.btn__download-notebook") is None
 
     @pytest.mark.parametrize(
         ("options", "expected"),
