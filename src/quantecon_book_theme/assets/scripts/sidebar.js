@@ -26,6 +26,7 @@ export function initSidebar() {
       feather.icons.menu.toSvg(),
     );
     localStorage.setSidebar = 0;
+    $(document.body).off("click.sidebar");
   }
 
   // Restore sidebar state from localStorage
@@ -53,16 +54,17 @@ export function initSidebar() {
       if (event.detail === 0) {
         $sidebar.trigger("focus");
       }
+      // In a narrow window the next click closes it, wherever it is. One on
+      // the button is left to the handler above, which would open it again.
+      if (window.innerWidth <= 1340) {
+        $(document.body).on("click.sidebar", function (event) {
+          if (!$(event.target).closest(".btn__sidebar").length) {
+            closeSidebar();
+          }
+        });
+      }
     } else {
       closeSidebar();
-    }
-    if (window.innerWidth <= 1340) {
-      $(document.body).on("click", function (e) {
-        if (!$(event.target).is(".sidebar *")) {
-          closeSidebar();
-          $("body").off("click");
-        }
-      });
     }
   });
 

@@ -246,7 +246,8 @@ body.dark-theme .toctree-wrapper .caption-text {
                     {%- endif %}
                     {# Language Switcher — far right of toolbar, only when multiple languages configured #}
                     {% if theme_languages and theme_languages | length > 1 %}
-                    <li class="btn__language" data-tippy-content="Switch language">
+                    {# No tooltip on keyboard focus, which also goes into the menu: it would cover it #}
+                    <li class="btn__language" data-tippy-content="Switch language" data-tippy-trigger="mouseenter">
                         <div class="language-switcher">
                             <button class="language-switcher__toggle" aria-label="Switch language" aria-expanded="false" aria-haspopup="true">
                                 <i data-feather="globe"></i>

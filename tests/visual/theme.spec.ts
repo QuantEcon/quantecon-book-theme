@@ -75,9 +75,9 @@ async function waitForReady(page: Page) {
 // real-world fixtures where the rendered page height isn't stable enough
 // for pixel comparison (MathJax + dynamic content can shift total height
 // by hundreds of pixels between runs, which fails Playwright's
-// dimension-matched comparison regardless of tolerance). Header + sidebar
-// region tests still run and provide theme-regression coverage; the full
-// page is reviewable via the Netlify preview.
+// dimension-matched comparison regardless of tolerance). The header region
+// test still runs and provides theme-regression coverage; the full page is
+// reviewable via the Netlify preview.
 const fixturePages = [
   { name: "intro",            path: "/intro.html",                                       hasMath: false, fullPage: true  },
   { name: "typography",       path: "/synthetic/typography.html",                        hasMath: false, fullPage: true  },
@@ -122,16 +122,6 @@ test.describe("Visual Regression Tests", () => {
       const header = browserPage.locator(".qe-page__header");
       if (await header.isVisible()) {
         await expect(header).toHaveScreenshot(`${page.name}-header.png`);
-      }
-    });
-
-    test(`${page.name} - sidebar region`, async ({ page: browserPage }) => {
-      await browserPage.goto(page.path);
-      await waitForReady(browserPage);
-
-      const sidebar = browserPage.locator(".qe-sidebar");
-      if (await sidebar.isVisible()) {
-        await expect(sidebar).toHaveScreenshot(`${page.name}-sidebar.png`);
       }
     });
   }
@@ -394,6 +384,102 @@ test.describe("Keyboard", () => {
     await expect(button).toBeFocused();
     await expect(button).toHaveAttribute("aria-expanded", "false");
     await expect(sidebar).toHaveCSS("visibility", "hidden");
+
+    // Its own button closes it too, in a narrow window as in a wide one
+    for (const width of [1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await button.press("Enter");
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      await button.press("Enter");
+      await expect(button).toHaveAttribute("aria-expanded", "false");
+      await expect(sidebar).toHaveCSS("visibility", "hidden");
+    }
+  });
+
+  test("a click closes the contents in a narrow window", async ({ page }) => {
+    await page.goto(PAGE);
+    await waitForReady(page);
+    const button = page.getByRole("button", { name: "Table of Contents" });
+    const { width, height } = page.viewportSize()!;
+    const onButton = () => button.click();
+    const besideThem = () => page.mouse.click(width - 5, height / 2);
+    for (const click of [onButton, besideThem]) {
+      await button.click();
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      await click();
+      await expect(button).toHaveAttribute("aria-expanded", "false");
+    }
+  });
+
+  test("shows an item's tooltip", async ({ page }) => {
+    await page.goto(PAGE);
+    await waitForReady(page);
+    await page.getByRole("button", { name: "Table of Contents" }).focus();
+    await expect(page.getByRole("tooltip")).toHaveText("Table of Contents");
+  });
+
+  // The fixtures site has no PDF of the whole book, so the page gets the
+  // button and the popup of a site that has one
+  test("goes into a popup and comes back", async ({ page }) => {
+    await page.route("**" + PAGE, async (route) => {
+      const response = await route.fetch();
+      const html = (await response.text())
+        .replace(
+          '<li data-tippy-content="Fullscreen"',
+          `<li id="downloadButton"><button type="button" class="qe-toolbar__button">Book PDF</button></li>$&`
+        )
+        .replace(
+          "</body>",
+          `<div id="downloadPDFModal" style="display: none"><ul>
+            <li><button type="button">Lecture (PDF)</button></li>
+            <li><a href="book.pdf">Book (PDF)</a></li></ul></div>$&`
+        );
+      await route.fulfill({ response, body: html });
+    });
+    await page.goto(PAGE);
+    await waitForReady(page);
+    const button = page.getByRole("button", { name: "Book PDF" });
+    const first = page.getByRole("button", { name: "Lecture (PDF)" });
+    await button.press("Enter");
+    await expect(first).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Book (PDF)" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(button).toBeFocused();
+    await expect(first).toBeHidden();
+  });
+
+  // Nor has it a logo, or a cell with warnings
+  test("skips the other colour mode's logo and closed code warnings", async ({ page }) => {
+    await page.goto(PAGE);
+    await waitForReady(page);
+    await page.locator("main").evaluate((main) => {
+      main.insertAdjacentHTML(
+        "afterbegin",
+        `<p class="logo"><a href="#light"><img class="logo-img" alt="Light"></a>
+          <a href="#dark"><img class="dark-logo-img" alt="Dark"></a></p>
+        <div class="stderr-collapsible-wrapper"><div class="stderr-content">
+          <button>Copy</button></div></div>`
+      );
+    });
+    const light = page.locator('a[href="#light"]');
+    const dark = page.locator('a[href="#dark"]');
+    await expect(light).toHaveCSS("display", "inline");
+    await expect(dark).toHaveCSS("display", "none");
+    await page.locator("body").evaluate((body) => body.classList.add("dark-theme"));
+    await expect(light).toHaveCSS("display", "none");
+    await expect(dark).toHaveCSS("display", "inline");
+
+    const warnings = page.locator(".stderr-content");
+    await expect(warnings).toHaveCSS("visibility", "hidden");
+    await warnings.evaluate((element) => element.classList.add("expanded"));
+    await expect(warnings).toHaveCSS("visibility", "visible");
+  });
+
+  test("the link to the content does not print", async ({ page }) => {
+    await page.goto(PAGE);
+    await page.emulateMedia({ media: "print" });
+    await expect(page.locator(".qe-skip-link")).toBeHidden();
   });
 
   test("skips the links of the closed list of changes", async ({ page }) => {

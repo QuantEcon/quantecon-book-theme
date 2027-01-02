@@ -77,6 +77,11 @@ html {
   &:not(:focus) {
     transform: translateY(-200%);
   }
+
+  // A fixed element prints on every sheet
+  @media print {
+    display: none;
+  }
 }
 
 // Places that a link or a script moves the focus to, not controls
@@ -112,8 +117,12 @@ body {
     display: block;
   }
 
-  // With its link, which would be a stop of the Tab key with nothing to see
-  .dark-logo-img,
+  .dark-logo-img {
+    display: none;
+  }
+
+  // Its link would be a stop of the Tab key with nothing to see. A rule of its
+  // own, as a browser without `:has()` drops the whole rule.
   a:has(> .dark-logo-img) {
     display: none;
   }

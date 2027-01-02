@@ -314,7 +314,10 @@ body.dark-theme {
   // =========================================
   // LOGO HANDLING
   // =========================================
-  .logo-img,
+  .logo-img {
+    display: none;
+  }
+
   a:not(:only-child):has(> .logo-img) {
     display: none;
   }

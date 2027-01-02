@@ -13,8 +13,7 @@ Top navigation bar
   // letting .qe-sidebar extend visually to the viewport top behind the
   // toolbar — anchors the sidebar to the same top-left corner as the
   // toolbar's toggle button. Content's toolbar clearance lives on .qe-page
-  // (padding-top:4rem). At narrow widths the drawer (z-index:10) sits above
-  // the toolbar (z-index:3), preserving existing behaviour.
+  // (padding-top:4rem). The open sidebar (z-index:2) stays below the toolbar.
   position: fixed;
   top: 0;
   left: 0;
