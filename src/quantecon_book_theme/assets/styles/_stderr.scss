@@ -62,9 +62,12 @@ Collapsible stderr warning display
   .stderr-content {
     max-height: 0;
     overflow: hidden;
-    transition: max-height 0.3s ease;
+    // Keeps its copy buttons out of the Tab order while it's closed
+    visibility: hidden;
+    transition: max-height 0.3s ease, visibility 0.3s;
 
     &.expanded {
+      visibility: visible;
       max-height: 1000px; // Large enough for most warnings
       overflow: auto;
     }

@@ -197,6 +197,11 @@ body.dark-theme {
   // =========================================
   // TOOLBAR
   // =========================================
+  .qe-skip-link {
+    background-color: var(--qe-dark-surface);
+    color: var(--qe-dark-link);
+  }
+
   .qe-toolbar {
     background-color: var(--qe-dark-surface);
     border-bottom-color: var(--qe-dark-border);
@@ -313,8 +318,16 @@ body.dark-theme {
     display: none;
   }
 
+  a:not(:only-child):has(> .logo-img) {
+    display: none;
+  }
+
   .dark-logo-img {
     display: block;
+  }
+
+  a:has(> .dark-logo-img) {
+    display: inline;
   }
 
   // Fallback: when no dedicated dark logo is provided, show the light
@@ -611,7 +624,8 @@ body.dark-theme {
     background-color: var(--qe-dark-surface);
     color: var(--qe-dark-text);
 
-    p {
+    p,
+    button {
       color: var(--qe-dark-link);
     }
   }

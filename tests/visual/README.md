@@ -21,7 +21,6 @@ files and `/update-snapshots` on the bump PR.
 ### Per-page (loop)
 - Full-page screenshot
 - Header region (`.qe-page__header`)
-- Sidebar region (`.qe-sidebar`)
 
 ### Theme features
 - Dark mode toggle

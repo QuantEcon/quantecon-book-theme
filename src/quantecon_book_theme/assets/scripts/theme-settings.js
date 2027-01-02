@@ -14,6 +14,7 @@ export function initThemeSettings() {
     if (setContrast == 1) {
       $body.addClass("dark-theme");
       $(".btn__contrast").addClass("btn-active");
+      $(".btn__contrast button").attr("aria-pressed", "true");
       document.documentElement.setAttribute('data-theme', 'dark');
     } else {
       document.documentElement.setAttribute('data-theme', 'light');
@@ -29,11 +30,13 @@ export function initThemeSettings() {
 
     if ($(this).hasClass("btn-active")) {
       $(this).removeClass("btn-active");
+      $(this).find("button").attr("aria-pressed", "false");
       localStorage.setContrast = 0;
       $body.removeClass("dark-theme");
       document.documentElement.setAttribute('data-theme', 'light');
     } else {
       $(this).addClass("btn-active");
+      $(this).find("button").attr("aria-pressed", "true");
       localStorage.setContrast = 1;
       $body.addClass("dark-theme");
       document.documentElement.setAttribute('data-theme', 'dark');
