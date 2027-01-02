@@ -377,7 +377,7 @@ test.describe("Keyboard", () => {
 
     await button.press("Enter");
     await expect(button).toHaveAttribute("aria-expanded", "true");
-    await expect(link).toBeVisible();
+    await expect(link).toBeInViewport();
     await page.keyboard.press("Tab");
     await expect(link).toBeFocused();
     await page.keyboard.press("Escape");
@@ -385,8 +385,9 @@ test.describe("Keyboard", () => {
     await expect(button).toHaveAttribute("aria-expanded", "false");
     await expect(sidebar).toHaveCSS("visibility", "hidden");
 
-    // Its own button closes it too, in a narrow window as in a wide one
-    for (const width of [1280, 1440]) {
+    // Its own button closes it too, in a narrow window as in a wide one. An
+    // emulated phone reports a window wider than the one set.
+    for (const width of [1000, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await button.press("Enter");
       await expect(button).toHaveAttribute("aria-expanded", "true");
