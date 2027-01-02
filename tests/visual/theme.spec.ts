@@ -304,6 +304,124 @@ test.describe("Theme Features", () => {
     }
   });
 
+  // PyData's stylesheet hides the end of a formula that is wider than the page
+  test("a long formula in a sentence scrolls", async ({ page }) => {
+    await page.goto("/synthetic/math.html");
+    await waitForReady(page);
+    // Accents wider than their letter, and ones that MathJax's copy for screen
+    // readers draws wider than it does
+    await page.locator(".qe-page__content").evaluate((content) => {
+      for (const formula of ["\\bar t", "\\hat f", "\\tilde d", "\\vec q"]) {
+        const sentence = document.createElement("p");
+        sentence.innerHTML = `A short <span class="math">\\(${formula}\\)</span>.`;
+        content.append(sentence);
+      }
+      return (window as any).MathJax.typesetPromise();
+    });
+    await page.waitForTimeout(1000);
+
+    const widths = await page
+      .locator(".qe-page__content span.math mjx-container")
+      .evaluateAll((formulas) => {
+        const read = (formula: Element) => ({
+          overflow: getComputedStyle(formula).overflowX,
+          hidden: formula.scrollWidth - formula.clientWidth,
+        });
+        const short = formulas.map(read);
+        const math = formulas[0].querySelector<HTMLElement>("mjx-math")!;
+        math.style.display = "inline-block";
+        math.style.width = "3000px";
+        return { short, long: read(formulas[0]) };
+      });
+    expect(widths.long.overflow).toBe("auto");
+    expect(widths.long.hidden).toBeGreaterThan(1000);
+    // One that fits has no scroll bar
+    expect(widths.short.length).toBeGreaterThan(4);
+    for (const { hidden } of widths.short) expect(hidden).toBe(0);
+  });
+
+  // `:scale:` gives a picture a width and a height, `:height:` a height
+  test("a picture narrower than its size keeps its shape", async ({ page }) => {
+    await page.goto("/synthetic/math.html");
+    await waitForReady(page);
+    const fits = await page.locator(".qe-page__content").evaluate((content) => {
+      const src =
+        "data:image/svg+xml," +
+        encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="1000"/>',
+        );
+      const sizes = ["width: 4000px; height: 1000px;", "height: 1000px;"];
+      const images = sizes.map((style) => {
+        const img = document.createElement("img");
+        img.setAttribute("style", style);
+        img.src = src;
+        content.prepend(img);
+        return img;
+      });
+      return Promise.all(
+        images.map(async (img) => {
+          await img.decode();
+          const { width, height } = img.getBoundingClientRect();
+          return { fit: getComputedStyle(img).objectFit, shape: width / height };
+        }),
+      );
+    });
+    for (const { fit } of fits) expect(fit).toBe("contain");
+    const narrow = (page.viewportSize()?.width ?? 0) <= 768;
+    if (narrow) expect(fits[0].shape).toBeCloseTo(4, 1);
+  });
+
+  // "Lecture (PDF)" on the toolbar prints the page too
+  test("prints the lecture without the toolbar", async ({ page }) => {
+    await page.goto("/synthetic/typography.html");
+    await waitForReady(page);
+    await page.locator(".btn__contrast").click();
+    await expect(page.locator("body.dark-theme")).toHaveCount(1);
+    await page.emulateMedia({ media: "print" });
+
+    await expect(page.locator(".qe-toolbar")).toBeHidden();
+    await expect(page.locator(".qe-sidebar")).toBeHidden();
+    await expect(page.locator(".qe-page__toc")).toBeHidden();
+    const printed = await page.locator(".qe-page__content").evaluate((content) => {
+      const box = document.createElement("figure");
+      box.innerHTML = `
+        <a href="https://example.org/">other site</a>
+        <a href="//example.net/">another</a>
+        <a href="#note" class="brackets">1</a>
+        <a href="http-client.html">this site</a>
+        <a href="https://example.org/"><img alt="" width="9" height="9"></a>`;
+      content.prepend(box);
+      const after = [...box.querySelectorAll("a")].map(
+        (a) => getComputedStyle(a, "::after").content,
+      );
+      const { filter, opacity } = getComputedStyle(box.querySelector("img")!);
+      const page = getComputedStyle(content.closest(".qe-page")!);
+      return { after, filter, opacity, top: page.paddingTop };
+    });
+    expect(printed.after[0]).toContain("example.org");
+    expect(printed.after[1]).toContain("example.net");
+    expect(printed.after.slice(2)).toEqual(['"]"', "none", "none"]);
+    expect(printed).toMatchObject({ filter: "none", opacity: "1", top: "0px" });
+  });
+
+  // A4 on its side is wide enough for the sidebar to push the page. The
+  // announcement bar moves up into the space that the toolbar covers.
+  test("prints no space for the toolbar or the sidebar", async ({ page }) => {
+    await page.goto("/synthetic/typography.html");
+    await waitForReady(page);
+    await page.setViewportSize({ width: 1060, height: 740 });
+    await page.emulateMedia({ media: "print" });
+    const space = await page.locator(".qe-main").evaluate((main) => {
+      document.querySelector(".qe-sidebar")!.classList.remove("inactive");
+      const bar = document.createElement("div");
+      bar.className = "qe-announcement-bar--bar";
+      main.querySelector(".qe-page")!.prepend(bar);
+      const { paddingLeft, paddingRight } = getComputedStyle(main);
+      return [parseFloat(paddingLeft) - parseFloat(paddingRight), getComputedStyle(bar).marginTop];
+    });
+    expect(space).toEqual([0, "0px"]);
+  });
+
   test("toolbar visibility", async ({ page }) => {
     await page.goto("/intro.html");
     await waitForReady(page);

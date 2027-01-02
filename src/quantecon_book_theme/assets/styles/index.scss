@@ -41,6 +41,7 @@ All @forward rules must be at the top before any other rules.
 @forward "stderr";
 @forward "modals";
 @forward "autodoc";
+@forward "print";
 
 /*
 -----------------------------------
