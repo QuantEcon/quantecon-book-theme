@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - **A long formula in a sentence is no longer cut off on phones** — PyData's stylesheet hid whatever part of it did not fit across the page, and only displayed equations could scroll. A long formula now scrolls sideways too. One that fits looks the same.
 - **A picture sized with `:scale:` or `:height:` keeps its shape on phones** — it was made narrower to fit the page but not lower, so it was squashed, some to less than half their width.
-- **Printing a lecture, or saving it with "Lecture (PDF)", no longer puts the toolbar over the text of every sheet** — the toolbar, the sidebar and the "On this page" pane stay off the paper, and the page starts at the top of the first sheet. A figure no longer has the path of its file under it, nor a link within the site its relative address; links to other websites keep theirs. Figures are not dimmed when the page is printed from dark mode.
+- **Printing a lecture, or saving it with "Lecture (PDF)", no longer puts the toolbar over the text of every sheet** — the toolbar, the sidebar and the "On this page" pane stay off the paper, and the page starts at the top of the first sheet. A figure no longer has the path of its file under it, nor a link within the site its relative address; links to other websites keep theirs, unless the link is a picture. Figures are not dimmed when the page is printed from dark mode.
 
 ## [0.24.0] - 2026-12-23
 

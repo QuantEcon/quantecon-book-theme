@@ -318,6 +318,16 @@ test.describe("Theme Features", () => {
   test("a long formula in a sentence scrolls", async ({ page }) => {
     await page.goto("/synthetic/math.html");
     await waitForReady(page);
+    // Accents wider than their letter, and ones that MathJax's copy for screen
+    // readers draws wider than it does
+    await page.locator(".qe-page__content").evaluate((content) => {
+      for (const formula of ["\\bar t", "\\hat f", "\\tilde d", "\\vec q"]) {
+        const sentence = document.createElement("p");
+        sentence.innerHTML = `A short <span class="math">\\(${formula}\\)</span>.`;
+        content.append(sentence);
+      }
+      return (window as any).MathJax.typesetPromise();
+    });
     await page.waitForTimeout(1000);
 
     const widths = await page
@@ -335,9 +345,9 @@ test.describe("Theme Features", () => {
       });
     expect(widths.long.overflow).toBe("auto");
     expect(widths.long.hidden).toBeGreaterThan(1000);
-    // MathJax's copy for screen readers adds no scroll bar to one that fits
-    expect(widths.short.length).toBeGreaterThan(0);
-    for (const { hidden } of widths.short) expect(hidden).toBeLessThanOrEqual(1);
+    // One that fits has no scroll bar
+    expect(widths.short.length).toBeGreaterThan(4);
+    for (const { hidden } of widths.short) expect(hidden).toBe(0);
   });
 
   // `:scale:` gives a picture a width and a height, `:height:` a height
@@ -383,10 +393,12 @@ test.describe("Theme Features", () => {
     await expect(page.locator(".qe-sidebar")).toBeHidden();
     await expect(page.locator(".qe-page__toc")).toBeHidden();
     const printed = await page.locator(".qe-page__content").evaluate((content) => {
-      const box = document.createElement("div");
+      const box = document.createElement("figure");
       box.innerHTML = `
         <a href="https://example.org/">other site</a>
-        <a href="intro.html">this site</a>
+        <a href="//example.net/">another</a>
+        <a href="#note" class="brackets">1</a>
+        <a href="http-client.html">this site</a>
         <a href="https://example.org/"><img alt="" width="9" height="9"></a>`;
       content.prepend(box);
       const after = [...box.querySelectorAll("a")].map(
@@ -397,8 +409,27 @@ test.describe("Theme Features", () => {
       return { after, filter, opacity, top: page.paddingTop };
     });
     expect(printed.after[0]).toContain("example.org");
-    expect(printed.after.slice(1)).toEqual(["none", "none"]);
+    expect(printed.after[1]).toContain("example.net");
+    expect(printed.after.slice(2)).toEqual(['"]"', "none", "none"]);
     expect(printed).toMatchObject({ filter: "none", opacity: "1", top: "0px" });
+  });
+
+  // A4 on its side is wide enough for the sidebar to push the page. The
+  // announcement bar moves up into the space that the toolbar covers.
+  test("prints no space for the toolbar or the sidebar", async ({ page }) => {
+    await page.goto("/synthetic/typography.html");
+    await waitForReady(page);
+    await page.setViewportSize({ width: 1060, height: 740 });
+    await page.emulateMedia({ media: "print" });
+    const space = await page.locator(".qe-main").evaluate((main) => {
+      document.querySelector(".qe-sidebar")!.classList.remove("inactive");
+      const bar = document.createElement("div");
+      bar.className = "qe-announcement-bar--bar";
+      main.querySelector(".qe-page")!.prepend(bar);
+      const { paddingLeft, paddingRight } = getComputedStyle(main);
+      return [parseFloat(paddingLeft) - parseFloat(paddingRight), getComputedStyle(bar).marginTop];
+    });
+    expect(space).toEqual([0, "0px"]);
   });
 
   test("toolbar visibility", async ({ page }) => {

@@ -203,8 +203,8 @@ Tables, figures, cells, code blocks
     overflow-x: auto;
     overflow-y: hidden;
     // Room for an accent that is wider than its letter.
-    padding-right: 2px;
-    margin-right: -2px;
+    padding-right: 0.25em;
+    margin-right: -0.25em;
   }
 
   // MathJax's hidden copy for screen readers is often a little wider than the
